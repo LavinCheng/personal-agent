@@ -11,7 +11,8 @@
 | Pi 安装（1.7.0，本地依赖） | ✅ 已完成 |
 | DeepSeek 模型接入（`deepseek-flash`） | ✅ 已识别，请求已打到 `api.deepseek.com` |
 | 启动器 / 配置 / 人设 / 技能 | ✅ 已完成 |
-| 真实对话跑通 | ⏳ 只差 `DEEPSEEK_API_KEY` |
+| 文档体系（规则 / 技能 / references） | ✅ 已完成 |
+| 真实对话跑通 | ⏳ 已填 key，待实跑验证 |
 
 验证记录：用假 key 跑到 `401 Authentication Fails`，说明启动器、模型解析、请求链路都是通的。
 
@@ -36,9 +37,10 @@ personal-agent/
 ├── agent/                     # Pi 的配置目录（等价于 ~/.pi/agent，但留在项目内）
 │   ├── settings.json          # 默认模型、思考等级、工具集、压缩策略
 │   ├── AGENTS.md              # 全局人设与工作准则（改这个就能调教它）
-│   └── skills/                # 按需加载的技能
-│       ├── code-review/       # /skill:code-review 代码评审清单
-│       └── git-flow/          # /skill:git-flow 分支与发版流程
+│   └── skills/                # 按需加载的技能（SKILL.md + references/）
+│       ├── code-review/       # /skill:code-review 代码评审
+│       ├── git-flow/          # /skill:git-flow 分支与发版流程
+│       └── doc-maintenance/   # /skill:doc-maintenance 文档自维护
 ├── .env.example               # key 模板
 └── node_modules/              # Pi 及其依赖
 ```
@@ -50,13 +52,19 @@ personal-agent/
 常驻分支只有两个：
 
 - `master`：只接受 release / hotfix 合并，永远可直接发布。
-- `dev`：日常集成，功能合回这里。
+- `dev`：只做集成与发布，只接受 `feature/*` 合并，不在 `dev` 上直接提交。
 
-`feature/*`、`release/*`、`hotfix/*` 按需创建、合并后删除。完整流程见 `agent/skills/git-flow/SKILL.md`，交互里用 `/skill:git-flow` 加载；硬性规则已写进 `agent/AGENTS.md`。
+`feature/*`、`release/*`、`hotfix/*` 按需创建、合并后删除。开发时从 `dev` 开 feature，验证完再 `--no-ff` 合回；`dev` 自身只产生合并提交。提交节奏：小功能完成就 commit，按功能/按天批量 push，`feature/*` 不推远端。完整流程见 `agent/skills/git-flow/SKILL.md`，交互里用 `/skill:git-flow` 加载；硬性规则已写进 `agent/AGENTS.md`。
 
 ```bash
 git clone ~/work/local_git/personal-agent.git
 ```
+
+## 文档自维护
+
+Agent 的文档分四层：`AGENTS.md`（常驻规则）、`skills/<名字>/SKILL.md`（流程）、`skills/<名字>/references/`（细节）、`README.md`（给人看的事实）。同一内容只写一处，其余用引用。
+
+维护流程见 `agent/skills/doc-maintenance/SKILL.md`（`/skill:doc-maintenance`），硬性规则在 `agent/AGENTS.md`。
 
 ## 常用命令
 

@@ -1,6 +1,6 @@
 ---
 name: git-flow
-description: 本项目的 GitFlow 分支流程：feature 从 dev 出、release 合回 master 与 dev、hotfix 从 master 出。当用户要开分支、合并、发版、打 tag、处理冲突或问"该在哪个分支改"时使用。
+description: 本项目的 GitFlow 分支流程：feature 从 dev 出并合回 dev（dev 不直接提交）、release 合回 master 与 dev、hotfix 从 master 出。当用户要开分支、合并、发版、打 tag、处理冲突或问“该在哪个分支改”时使用。
 ---
 
 # GitFlow 分支流程
@@ -12,12 +12,13 @@ master   ●──────────────●───────�
           \            / \       /
 release    \     ●────●   \     /      从 dev 出，只改版本号/修 bug，不加功能
             \   /          \   /
-dev          ●─●────────────●─●         日常集成，feature 合回这里
+dev          ●─●────────────●─●         只做集成与发布：只接受 feature 合并，不直接提交
               \            /
 feature        ●──●──●─────●           从 dev 出，一个功能一条，用完即删
 ```
 
 - 常驻分支只有 `master` 和 `dev`。
+- **`dev` 上不直接提交**：所有改动先开 `feature/*`，验证完再 `--no-ff` 合入 `dev`。`dev` 自己只产生合并提交。
 - `feature/*`、`release/*`、`hotfix/*` 按需创建，合并后删除。
 - 所有合并用 `--no-ff`，保留分支痕迹。
 
@@ -26,8 +27,24 @@ feature        ●──●──●─────●           从 dev 出，�
 ```bash
 git status                 # 工作区必须干净
 git switch dev
+
 git pull
+git switch -c feature/<名字>   # 不直接在 dev 上改
 ```
+
+## 提交与推送节奏
+
+commit 和 push 是两件事，不要绑定：
+
+- **commit**：按“一个可独立回滚的改动”切。做完一个小功能、修完一个 bug 就提交，不要攒成巨型 commit——否则回滚和 `git revert` 都会很痛苦。
+- **push**：不随 commit 走，在节点上批量推：
+  1. 一个 feature 合回 `dev` 之后；
+  2. 一天工作结束；
+  3. 开始高风险改动（批量重命名、删文件、改配置）之前；
+  4. 换机器或需要备份之前。
+- `feature/*` 只在本地存在，不推远端，合并后直接删。
+- push 前四件事：`git status` 干净、相关测试跑过、`git log origin/dev..dev` 确认将推的提交、`git diff origin/dev..dev --stat` 看改动范围。
+- 硬上限：**未推送的提交不超过一天工作量**。连续多天不 push 时，每天至少扫一眼 `git log --oneline -10`，防止攒出一堆说不清的提交。
 
 ## 功能开发
 
@@ -37,9 +54,8 @@ git switch -c feature/<kebab-case-名字> dev
 git switch dev
 git pull
 git merge --no-ff feature/<名字>
-git push
+# 不急着 push，等到上面的批量节点再推
 git branch -d feature/<名字>
-git push origin --delete feature/<名字>   # 如果推过远端
 ```
 
 功能分支存在期间，定期 `git switch feature/x && git rebase dev`（未推送时）或 `git merge dev`（已推送时）保持同步。
@@ -80,13 +96,7 @@ git branch -d hotfix/<名字>
 
 ## 常见坑
 
-| 现象 | 处理 |
-| --- | --- |
-| 在 `master` 上直接改了代码 | `git stash` → 切到 `dev` 建 feature → `git stash pop` |
-| 忘了把 release 合回 `dev` | 立刻补：`git switch dev && git merge --no-ff release/x` |
-| 合并后想撤销 | 未推送用 `git reset --hard ORIG_HEAD`；已推送用 `git revert -m 1 <merge-commit>` |
-| 冲突 | 解决后 `git add` + `git commit`（不要 `--amend` 已推送的提交） |
-| 误删分支 | `git reflog` 找到提交后 `git branch <名字> <sha>` |
+遇到冲突、误操作、需要回忆命令时，读 `references/cheatsheet.md`。
 
 ## 硬性约束
 
