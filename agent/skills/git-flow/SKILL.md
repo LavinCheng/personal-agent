@@ -93,13 +93,7 @@ git branch -d hotfix/<名字>
 
 ## 常见坑
 
-| 现象 | 处理 |
-| --- | --- |
-| 在 `master` 上直接改了代码 | `git stash` → 切到 `dev` 建 feature → `git stash pop` |
-| 忘了把 release 合回 `dev` | 立刻补：`git switch dev && git merge --no-ff release/x` |
-| 合并后想撤销 | 未推送用 `git reset --hard ORIG_HEAD`；已推送用 `git revert -m 1 <merge-commit>` |
-| 冲突 | 解决后 `git add` + `git commit`（不要 `--amend` 已推送的提交） |
-| 误删分支 | `git reflog` 找到提交后 `git branch <名字> <sha>` |
+遇到冲突、误操作、需要回忆命令时，读 `references/cheatsheet.md`。
 
 ## 硬性约束
 

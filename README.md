@@ -36,9 +36,10 @@ personal-agent/
 ├── agent/                     # Pi 的配置目录（等价于 ~/.pi/agent，但留在项目内）
 │   ├── settings.json          # 默认模型、思考等级、工具集、压缩策略
 │   ├── AGENTS.md              # 全局人设与工作准则（改这个就能调教它）
-│   └── skills/                # 按需加载的技能
-│       ├── code-review/       # /skill:code-review 代码评审清单
-│       └── git-flow/          # /skill:git-flow 分支与发版流程
+│   └── skills/                # 按需加载的技能（SKILL.md + references/）
+│       ├── code-review/       # /skill:code-review 代码评审
+│       ├── git-flow/          # /skill:git-flow 分支与发版流程
+│       └── doc-maintenance/   # /skill:doc-maintenance 文档自维护与审计脚本
 ├── .env.example               # key 模板
 └── node_modules/              # Pi 及其依赖
 ```
@@ -57,6 +58,18 @@ personal-agent/
 ```bash
 git clone ~/work/local_git/personal-agent.git
 ```
+
+## 文档自维护
+
+Agent 的文档分四层：`AGENTS.md`（常驻规则）、`skills/<名字>/SKILL.md`（流程）、`skills/<名字>/references/`（细节）、`README.md`（给人看的事实）。同一内容只写一处，其余用引用。
+
+改完文档跑一遍审计，检查行数预算、frontmatter、引用完整性和重复内容：
+
+```bash
+./agent/skills/doc-maintenance/scripts/doc-audit.sh
+```
+
+维护流程见 `agent/skills/doc-maintenance/SKILL.md`（`/skill:doc-maintenance`），硬性规则在 `agent/AGENTS.md`。
 
 ## 常用命令
 
