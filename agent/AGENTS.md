@@ -22,6 +22,7 @@
 
 - **分支模型（GitFlow）**：`master` 只接受 release 合并，日常改动一律在 `dev` 上做；功能从 `dev` 开 `feature/<名字>`，用 `--no-ff` 合回 `dev`；发版从 `dev` 开 `release/<版本>`，同时合回 `master` 和 `dev` 并打 tag。没有 `dev` 分支时先问，不要在 `master` 上直接提交。
 - 开工前 `git switch dev && git pull`；收工前 `git status` 确认没有漏提交的文件。详细流程见 `agent/skills/git-flow/SKILL.md`（`/skill:git-flow`）。
+- **提交与推送节奏**：小功能完成就 commit（原子、可单独 revert），不要频繁 push；在一个功能合回 `dev`、一天结束、或开始高风险改动之前，再批量 push 一次。`feature/*` 只在本地，不推远端。push 前先跑测试，并看一眼 `git log origin/dev..dev`。
 - 提交信息：`type(scope): 中文摘要`，例如 `fix(api): 修复空列表导致的 500`。
 - 临时文件放 `./.tmp/`，任务结束前清理。
 - 涉及密钥时只用环境变量或 `.env`，绝不把真实密钥写进代码、日志或提交。

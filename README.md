@@ -52,7 +52,7 @@ personal-agent/
 - `master`：只接受 release / hotfix 合并，永远可直接发布。
 - `dev`：日常集成，功能合回这里。
 
-`feature/*`、`release/*`、`hotfix/*` 按需创建、合并后删除。完整流程见 `agent/skills/git-flow/SKILL.md`，交互里用 `/skill:git-flow` 加载；硬性规则已写进 `agent/AGENTS.md`。
+`feature/*`、`release/*`、`hotfix/*` 按需创建、合并后删除。提交节奏：小功能完成就 commit，按功能/按天批量 push，`feature/*` 不推远端。完整流程见 `agent/skills/git-flow/SKILL.md`，交互里用 `/skill:git-flow` 加载；硬性规则已写进 `agent/AGENTS.md`。
 
 ```bash
 git clone ~/work/local_git/personal-agent.git

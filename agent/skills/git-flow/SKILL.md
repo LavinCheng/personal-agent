@@ -29,6 +29,20 @@ git switch dev
 git pull
 ```
 
+## 提交与推送节奏
+
+commit 和 push 是两件事，不要绑定：
+
+- **commit**：按“一个可独立回滚的改动”切。做完一个小功能、修完一个 bug 就提交，不要攒成巨型 commit——否则回滚和 `git revert` 都会很痛苦。
+- **push**：不随 commit 走，在节点上批量推：
+  1. 一个 feature 合回 `dev` 之后；
+  2. 一天工作结束；
+  3. 开始高风险改动（批量重命名、删文件、改配置）之前；
+  4. 换机器或需要备份之前。
+- `feature/*` 只在本地存在，不推远端，合并后直接删。
+- push 前四件事：`git status` 干净、相关测试跑过、`git log origin/dev..dev` 确认将推的提交、`git diff origin/dev..dev --stat` 看改动范围。
+- 硬上限：**未推送的提交不超过一天工作量**。连续多天不 push 时，每天至少扫一眼 `git log --oneline -10`，防止攒出一堆说不清的提交。
+
 ## 功能开发
 
 ```bash
@@ -37,9 +51,8 @@ git switch -c feature/<kebab-case-名字> dev
 git switch dev
 git pull
 git merge --no-ff feature/<名字>
-git push
+# 不急着 push，等到上面的批量节点再推
 git branch -d feature/<名字>
-git push origin --delete feature/<名字>   # 如果推过远端
 ```
 
 功能分支存在期间，定期 `git switch feature/x && git rebase dev`（未推送时）或 `git merge dev`（已推送时）保持同步。
