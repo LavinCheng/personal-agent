@@ -36,9 +36,26 @@ personal-agent/
 ├── agent/                     # Pi 的配置目录（等价于 ~/.pi/agent，但留在项目内）
 │   ├── settings.json          # 默认模型、思考等级、工具集、压缩策略
 │   ├── AGENTS.md              # 全局人设与工作准则（改这个就能调教它）
-│   └── skills/code-review/    # 示例技能：代码评审清单，/skill:code-review 调用
+│   └── skills/                # 按需加载的技能
+│       ├── code-review/       # /skill:code-review 代码评审清单
+│       └── git-flow/          # /skill:git-flow 分支与发版流程
 ├── .env.example               # key 模板
 └── node_modules/              # Pi 及其依赖
+```
+
+## 版本管理与分支
+
+仓库本体在 `~/work/local_git/personal-agent.git`（本地裸仓库，当 GitHub 用），工作区 `origin` 已指向它。
+
+常驻分支只有两个：
+
+- `master`：只接受 release / hotfix 合并，永远可直接发布。
+- `dev`：日常集成，功能合回这里。
+
+`feature/*`、`release/*`、`hotfix/*` 按需创建、合并后删除。完整流程见 `agent/skills/git-flow/SKILL.md`，交互里用 `/skill:git-flow` 加载；硬性规则已写进 `agent/AGENTS.md`。
+
+```bash
+git clone ~/work/local_git/personal-agent.git
 ```
 
 ## 常用命令
