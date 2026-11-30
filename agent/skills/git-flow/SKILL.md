@@ -1,6 +1,6 @@
 ---
 name: git-flow
-description: 本项目的 GitFlow 分支流程：feature 从 dev 出、release 合回 master 与 dev、hotfix 从 master 出。当用户要开分支、合并、发版、打 tag、处理冲突或问"该在哪个分支改"时使用。
+description: 本项目的 GitFlow 分支流程：feature 从 dev 出并合回 dev（dev 不直接提交）、release 合回 master 与 dev、hotfix 从 master 出。当用户要开分支、合并、发版、打 tag、处理冲突或问“该在哪个分支改”时使用。
 ---
 
 # GitFlow 分支流程
@@ -12,12 +12,13 @@ master   ●──────────────●───────�
           \            / \       /
 release    \     ●────●   \     /      从 dev 出，只改版本号/修 bug，不加功能
             \   /          \   /
-dev          ●─●────────────●─●         日常集成，feature 合回这里
+dev          ●─●────────────●─●         只做集成与发布：只接受 feature 合并，不直接提交
               \            /
 feature        ●──●──●─────●           从 dev 出，一个功能一条，用完即删
 ```
 
 - 常驻分支只有 `master` 和 `dev`。
+- **`dev` 上不直接提交**：所有改动先开 `feature/*`，验证完再 `--no-ff` 合入 `dev`。`dev` 自己只产生合并提交。
 - `feature/*`、`release/*`、`hotfix/*` 按需创建，合并后删除。
 - 所有合并用 `--no-ff`，保留分支痕迹。
 
@@ -26,7 +27,9 @@ feature        ●──●──●─────●           从 dev 出，�
 ```bash
 git status                 # 工作区必须干净
 git switch dev
+
 git pull
+git switch -c feature/<名字>   # 不直接在 dev 上改
 ```
 
 ## 提交与推送节奏
