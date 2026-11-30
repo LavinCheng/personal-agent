@@ -1,0 +1,15 @@
+node_modules/
+.npm-cache/
+.env
+
+# Pi 运行时数据（会话、密钥、缓存）
+agent/auth.json
+agent/sessions/
+agent/trust.json
+agent/trust.json.lock
+agent/*.lock
+agent/logs/
+agent/bin/
+
+.tmp/
+.DS_Store

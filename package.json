@@ -1,0 +1,17 @@
+{
+  "name": "personal-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "基于 Pi + DeepSeek V4.1 的个人编程 Agent",
+  "scripts": {
+    "agent": "bin/pa",
+    "ask": "bin/pa -p",
+    "models": "bin/pa --list-models"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "^1.7.0"
+  },
+  "engines": {
+    "node": ">=22.19"
+  }
+}

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# 个人 Agent 启动器：Pi + DeepSeek V4.1
+# 用法：pa [pi 的参数] [提示词]
+#   pa                                 交互模式
+#   pa -p "解释这个仓库"                一次性问答
+#   pa --list-models deepseek          查看可用模型
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# 读取项目级 .env（存在才读）
+if [ -f "$ROOT/.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$ROOT/.env"
+  set +a
+fi
+
+if [ -z "${DEEPSEEK_API_KEY:-}" ]; then
+  cat >&2 <<'EOF'
+[pa] 缺少 DEEPSEEK_API_KEY。
+
+二选一：
+  1) 写入 ~/work/personal-agent/.env：DEEPSEEK_API_KEY=sk-xxxx
+  2) 当前 shell 导出：           export DEEPSEEK_API_KEY=sk-xxxx
+
+Key 申请：https://platform.deepseek.com/api_keys
+EOF
+  exit 1
+fi
+
+# 默认模型：DeepSeek-V4.1-Flash（API 模型名 deepseek-flash）
+MODEL="${PA_MODEL:-deepseek/deepseek-flash}"
+THINKING="${PA_THINKING:-medium}"
+
+exec "$ROOT/node_modules/.bin/pi" \
+  --agent-dir "$ROOT/agent" \
+  --model "${MODEL}:${THINKING}" \
+  "$@"
