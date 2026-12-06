@@ -10,7 +10,7 @@
  */
 import { type ExtensionAPI, type ExtensionContext, getAgentDir, getPackageDir } from "@earendil-works/pi-coding-agent";
 import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Type } from "typebox";
 
@@ -41,6 +41,21 @@ export function truncateOutput(text: string, limit = MAX_OUTPUT_CHARS): string {
 
 function cliPath(): string {
 	return process.env.PA_SUBAGENT_BIN ?? path.join(getPackageDir(), "dist", "bundle", "cli.js");
+}
+
+/** 结果文件轮转：只保留最近 keep 个，避免无限增长。 */
+export async function pruneOutputs(dir: string, keep = 50): Promise<number> {
+	try {
+		const names = (await readdir(dir)).filter((name) => name.endsWith(".md"));
+		const entries = await Promise.all(
+			names.map(async (name) => ({ name, mtime: (await stat(path.join(dir, name))).mtimeMs })),
+		);
+		const excess = entries.sort((a, b) => b.mtime - a.mtime).slice(keep);
+		await Promise.all(excess.map((entry) => unlink(path.join(dir, entry.name)).catch(() => {})));
+		return excess.length;
+	} catch {
+		return 0;
+	}
 }
 
 function shortId(): string {
@@ -84,6 +99,7 @@ export class SubagentManager {
 		// 默认完成后唤醒主 agent 做一次汇报；PA_SUBAGENT_AUTO_WAKE=0 关闭。
 		this.autoWake = options.autoWake ?? process.env.PA_SUBAGENT_AUTO_WAKE !== "0";
 		this.outputDir = process.env.PA_SUBAGENT_DIR ?? path.join(getAgentDir(), "subagents");
+		void pruneOutputs(this.outputDir, Number(process.env.PA_SUBAGENT_KEEP) || 50);
 	}
 
 	/** 记录最新上下文，用来更新 widget 和发通知。 */

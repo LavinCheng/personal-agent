@@ -104,3 +104,17 @@ test("超过并发上限时拒绝", async () => {
 	}
 	await assert.rejects(() => tools.subagent.execute("9", { task: "第五个" } as never, undefined, undefined, ctx));
 });
+
+test("结果文件轮转只保留最近 N 个", async () => {
+	const { writeFile: wf, readdir: rd } = await import("node:fs/promises");
+	const dir = await mkdtemp(path.join(tmpdir(), "pa-prune-"));
+	for (let i = 0; i < 8; i++) {
+		await wf(path.join(dir, `job-${i}.md`), "x");
+		await new Promise((resolve) => setTimeout(resolve, 5));
+	}
+	const { pruneOutputs } = await import("../index.ts");
+	const removed = await pruneOutputs(dir, 3);
+	assert.equal(removed, 5);
+	const left = await rd(dir);
+	assert.equal(left.length, 3);
+});
