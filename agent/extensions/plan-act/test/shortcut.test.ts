@@ -19,11 +19,12 @@ test("Tab 在 plan/act 之间切换并同步工具集", async () => {
 	};
 	const ctx = {
 		hasUI: true,
-		ui: { setStatus: (_k: string, v?: string) => (status = v), notify: () => {}, confirm: async () => true },
+		ui: { theme: { fg: (_c: string, t: string) => t }, setStatus: (_k: string, v?: string) => (status = v), notify: () => {}, confirm: async () => true },
 		sessionManager: { getEntries: () => [] },
 	};
 	planAct(pi as never);
 	await handlers.session_start({}, ctx);
+	assert.equal(status, "ACT");
 
 	await shortcuts.tab();
 	assert.deepEqual(tools, ["read", "bash", "grep", "find", "ls"]);
@@ -31,5 +32,5 @@ test("Tab 在 plan/act 之间切换并同步工具集", async () => {
 
 	await shortcuts.tab();
 	assert.deepEqual(tools, ["read", "bash", "edit", "write", "grep", "find", "ls"]);
-	assert.equal(status, undefined);
+	assert.equal(status, "ACT");
 });

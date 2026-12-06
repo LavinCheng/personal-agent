@@ -63,8 +63,12 @@ export default function (pi: ExtensionAPI) {
 		}
 	}
 
+	/** 页脚常驻模式标识：PLAN 黄色、ACT 绿色，便于一眼确认当前权限。 */
 	function render(ctx: ExtensionContext): void {
-		if (ctx.hasUI) ctx.ui.setStatus(STATUS_KEY, mode === "plan" ? "PLAN" : undefined);
+		if (!ctx.hasUI) return;
+		const label = mode === "plan" ? "PLAN" : "ACT";
+		const color = mode === "plan" ? "warning" : "success";
+		ctx.ui.setStatus(STATUS_KEY, ctx.ui.theme.fg(color, label));
 	}
 
 	function setMode(next: Mode, ctx: ExtensionContext): void {
