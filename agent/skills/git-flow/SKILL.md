@@ -51,12 +51,15 @@ commit 和 push 是两件事，不要绑定：
 ```bash
 git switch -c feature/<kebab-case-名字> dev
 # ... 改代码，小步提交 ...
+# 先问我“可以合并吗”，得到肯定答复再继续
 git switch dev
 git pull
 git merge --no-ff feature/<名字>
 # 不急着 push，等到上面的批量节点再推
 git branch -d feature/<名字>
 ```
+
+**合并闸门**：功能没达到用户预期时，停在 feature 分支继续改，不要合并。合并是用户的决定，不是我收尾的动作。
 
 功能分支存在期间，定期 `git switch feature/x && git rebase dev`（未推送时）或 `git merge dev`（已推送时）保持同步。
 
@@ -101,5 +104,6 @@ git branch -d hotfix/<名字>
 ## 硬性约束
 
 - 不 `git push --force` 到 `master` 或 `dev`。
+- 未经用户确认，不把 feature 合入 `dev`。
 - 不改写已推送的历史。
 - 发版前确认 `master` 的 CI/测试通过；没有 CI 就本地跑一遍构建和测试。
