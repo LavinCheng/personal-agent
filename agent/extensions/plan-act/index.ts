@@ -167,10 +167,10 @@ export default function (pi: ExtensionAPI) {
 	pi.on("tool_call", async (event) => {
 		if (mode !== "plan") return;
 		if (isToolCallEventType("bash", event) && !isReadOnlyCommand(event.input.command)) {
-			return { block: true, reason: "规划模式只允许只读命令；需要执行请先 /act" };
+			return { block: true, reason: "规划模式只允许只读命令。不要换写法重试，立即向用户说明并等待 /act" };
 		}
 		if (isToolCallEventType("write", event) || isToolCallEventType("edit", event)) {
-			return { block: true, reason: "规划模式不允许修改文件；需要修改请先 /act" };
+			return { block: true, reason: "规划模式不允许修改文件。不要换写法重试，立即向用户说明并等待 /act" };
 		}
 	});
 }
