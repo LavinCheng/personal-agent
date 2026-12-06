@@ -79,6 +79,18 @@ pa --list-models deepseek           # 看可用模型
 
 交互模式里还有：`/model` 切模型、`/thinking` 调思考等级、`/resume` 挑历史会话、`/skill:code-review` 强制加载评审技能、`!命令` 直接执行 shell、`@文件` 引用文件。
 
+### 记忆命令
+
+```bash
+/remember 项目统一用 pnpm     # 追加一条长期记忆（存 agent/memory.md）
+/memory                      # 查看最近 1500 字
+/forget pnpm                 # 删除包含关键词的条目（弹确认，自动备份）
+/forget --all                # 清空所有条目
+/forget pnpm --yes           # 跳过确认（非交互模式必须加）
+```
+
+记忆在每次请求前以 **system 消息**注入，只作为参考数据，不与你的当前输入争夺指令权。
+
 ## 调参与换模型
 
 ```bash
