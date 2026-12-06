@@ -18,5 +18,6 @@
     "reserveTokens": 32768,
     "keepRecentTokens": 40000
   },
-  "lastChangelogVersion": "1.7.0"
+  "lastChangelogVersion": "1.7.0",
+  "hideThinkingBlock": true
 }
