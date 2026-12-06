@@ -10,7 +10,8 @@
  */
 import { type ExtensionAPI, type ExtensionContext, getAgentDir, getPackageDir } from "@earendil-works/pi-coding-agent";
 import { spawn } from "node:child_process";
-import { mkdir, readdir, stat, unlink, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Type } from "typebox";
 
@@ -41,16 +42,54 @@ export function buildArgs(
 	cliPath: string,
 	prompt: string,
 	agentDir: string,
-	options: { persistSession?: boolean; name?: string; tools?: string } = {},
+	options: {
+		persistSession?: boolean;
+		name?: string;
+		tools?: string;
+		sessionId?: string;
+		appendSystemPrompt?: string;
+	} = {},
 ): string[] {
 	const args = [cliPath, "--agent-dir", agentDir, "--tools", options.tools ?? childTools()];
-	if (options.persistSession) {
-		if (options.name) args.push("--name", options.name);
-	} else {
+	// 子 agent 默认拥有独立会话，便于在会话列表里回看与跳转。
+	if (options.persistSession === false) {
 		args.push("--no-session");
+	} else {
+		if (options.sessionId) args.push("--session-id", options.sessionId);
+		if (options.name) args.push("--name", options.name);
 	}
+	if (options.appendSystemPrompt) args.push("--append-system-prompt", options.appendSystemPrompt);
 	args.push("-p", prompt);
 	return args;
+}
+
+export type SessionLink = {
+	childId: string;
+	parentId?: string;
+	role: string;
+	task: string;
+	createdAt: string;
+};
+
+export function sessionLinksPath(agentDir: string): string {
+	return process.env.PA_SESSION_LINKS ?? path.join(agentDir, "session-links.json");
+}
+
+/** 记录父子关系，双向链接的单一事实来源。 */
+export async function recordSessionLink(file: string, link: SessionLink): Promise<void> {
+	let data: { links: SessionLink[] } = { links: [] };
+	try {
+		const parsed = JSON.parse(await readFile(file, "utf8"));
+		if (Array.isArray(parsed?.links)) data = parsed;
+	} catch {
+		// 文件不存在或损坏时重建
+	}
+	data.links = data.links.filter((entry) => entry.childId !== link.childId).slice(-199);
+	data.links.push(link);
+	await mkdir(path.dirname(file), { recursive: true });
+	const temp = `${file}.tmp-${process.pid}`;
+	await writeFile(temp, JSON.stringify(data, null, 2), "utf8");
+	await rename(temp, file);
 }
 
 export function truncateOutput(text: string, limit = MAX_OUTPUT_CHARS): string {
@@ -110,6 +149,7 @@ export class SubagentManager {
 	private readonly pi: ExtensionAPI;
 	private readonly autoWake: boolean;
 	private readonly outputDir: string;
+	private readonly linkFile: string;
 	private pending: Job[] = [];
 	private wakeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -118,6 +158,7 @@ export class SubagentManager {
 		// 默认完成后唤醒主 agent 做一次汇报；PA_SUBAGENT_AUTO_WAKE=0 关闭。
 		this.autoWake = options.autoWake ?? process.env.PA_SUBAGENT_AUTO_WAKE !== "0";
 		this.outputDir = process.env.PA_SUBAGENT_DIR ?? path.join(getAgentDir(), "subagents");
+		this.linkFile = sessionLinksPath(getAgentDir());
 		void pruneOutputs(this.outputDir, Number(process.env.PA_SUBAGENT_KEEP) || 50);
 	}
 
@@ -141,6 +182,7 @@ export class SubagentManager {
 		timeoutSeconds?: number;
 		cwd?: string;
 		persistSession?: boolean;
+		parentSessionId?: string;
 	}): Job {
 		if (this.running().length >= MAX_JOBS) {
 			throw new Error(`同时最多 ${MAX_JOBS} 个子 agent，先等一个完成或取消`);
@@ -165,11 +207,22 @@ export class SubagentManager {
 		});
 
 		const prompt = buildPrompt(role, input.task);
+		const childId = randomUUID();
+		const identity = `你是子 agent（${role}#${id}）。父会话 ID：${input.parentSessionId ?? "unknown"}。完成后把结论交回父 agent；不要派生子 agent。`;
+		void recordSessionLink(this.linkFile, {
+			childId,
+			parentId: input.parentSessionId,
+			role,
+			task: input.task,
+			createdAt: new Date().toISOString(),
+		}).catch(() => {});
 		const child = spawn(
 			process.execPath,
 			buildArgs(cliPath(), prompt, getAgentDir(), {
 				persistSession: input.persistSession,
 				name: `subagent ${role}#${id}`,
+				sessionId: childId,
+				appendSystemPrompt: identity,
 			}),
 			{
 				cwd: input.cwd,
@@ -363,7 +416,7 @@ export default function (pi: ExtensionAPI) {
 				Type.String({ description: "子 agent 的工作目录；配合 git worktree 可让主会话留在 dev、改动在独立目录进行" }),
 			),
 			persist_session: Type.Optional(
-				Type.Boolean({ description: "true 则子 agent 的会话落盘并出现在 /resume 列表（默认 false，临时会话）" }),
+				Type.Boolean({ description: "是否落盘（默认 true）。设 false 则使用临时会话，不会出现在会话列表" }),
 			),
 			wait: Type.Optional(Type.Boolean({ description: "true 则等待完成并直接返回结果（默认 false，后台运行）" })),
 		}),
@@ -375,6 +428,7 @@ export default function (pi: ExtensionAPI) {
 				timeoutSeconds: params.timeout_seconds,
 				cwd: params.cwd ?? ctx.cwd,
 				persistSession: params.persist_session,
+				parentSessionId: ctx.sessionManager?.getSessionId?.(),
 			});
 
 			if (params.wait) {

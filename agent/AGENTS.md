@@ -26,7 +26,7 @@
 
 - **主 agent（supervisor）**：你在终端里对话的那个。负责拆任务、建 worktree、派子 agent、验收、合并、汇报，拥有全部工具。
 - **子 agent（worker）**：主 agent 启动的独立 Pi 进程。只做被交代的一件任务，工具限定为 `read/bash/edit/write/grep/find/ls/code_search`——不能派子 agent、不能切会话、不能建 worktree、不能重载运行时。
-- 子 agent 默认临时会话（不落盘）；用 `persist_session` 时会在 `/resume` 里显示为 `subagent <角色>#<id>`。
+- 子 agent 默认拥有独立会话（落盘，`/resume` 可见，名称为 `subagent <角色>#<id>`）；`persist_session: false` 才是临时会话。父子关系记录在 `agent/session-links.json`。
 - 你能直接对话的永远只有主 agent；子 agent 的产出通过通知和 `agent/subagents/<id>.md` 返回。
 
 ## 常用约定
