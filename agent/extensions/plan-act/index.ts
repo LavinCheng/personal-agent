@@ -83,6 +83,14 @@ export default function (pi: ExtensionAPI) {
 		},
 	});
 
+	pi.registerShortcut("tab", {
+		description: "切换规划/执行模式",
+		handler: async (ctx: ExtensionContext) => {
+			setMode(mode === "plan" ? "act" : "plan", ctx);
+			ctx.ui.notify(mode === "plan" ? "规划模式（只读）" : "执行模式", "info");
+		},
+	});
+
 	pi.registerCommand("act", {
 		description: "批准计划，恢复写权限并进入执行",
 		handler: async (_args: string, ctx: ExtensionContext) => {
