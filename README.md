@@ -47,7 +47,7 @@ personal-agent/
 
 ## 版本管理与分支
 
-代码托管在 GitHub 私有仓库 [LavinCheng/personal-agent](https://github.com/LavinCheng/personal-agent)（`origin`）。本地裸仓库 `~/work/local_git/personal-agent.git` 保留为 `local` 备份，push 时两个远端一起更新。
+代码托管在 GitHub 私有仓库 [LavinCheng/personal-agent](https://github.com/LavinCheng/personal-agent)（`origin`，唯一远端）。
 
 常驻分支只有两个：
 
