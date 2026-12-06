@@ -13,3 +13,5 @@ agent/bin/
 
 .tmp/
 .DS_Store
+agent/memory.md
+.eval/
