@@ -13,7 +13,21 @@ const ENTRY_TYPE = "plan-act";
 const STATUS_KEY = "mode";
 const PLAN_TOOLS = ["read", "bash", "grep", "find", "ls"];
 
-const READ_ONLY = /^(?:ls|cat|head|tail|grep|rg|find|pwd|wc|sort|uniq|diff|file|stat|tree|git\s+(?:status|diff|log|show|branch|remote|rev-parse|ls-files))\b/;
+const READ_ONLY =
+	/^(?:ls|cat|head|tail|grep|rg|find|pwd|wc|sort|uniq|diff|file|stat|tree|git\s+(?:status|diff|log|show|rev-parse|ls-files))\b|^git\s+branch\s+--show-current\b/;
+
+/** 即使命令名在白名单里，出现这些片段也一律拒绝。 */
+const FORBIDDEN_PATTERNS: RegExp[] = [
+	/\$\(/, // 命令替换
+	/`/, // 反引号
+	/[<>]/, // 重定向
+	/\btee\b/,
+	/(?:^|\s)-delete\b/,
+	/(?:^|\s)-exec(?:dir)?\b/,
+	/(?:^|\s)-ok\b/,
+	/\bsort\b[^;&|\n]*\s(?:-o|--output)\b/,
+	/\brg\b[^;&|\n]*--pre\b/,
+];
 
 const PLAN_INSTRUCTIONS = `当前处于规划模式（只读）：不要修改任何文件，不要执行有副作用的命令。
 
@@ -24,9 +38,11 @@ const PLAN_INSTRUCTIONS = `当前处于规划模式（只读）：不要修改�
 最后列出：风险点、需要用户确认的取舍。计划完成后等待用户执行 /act。`;
 
 export function isReadOnlyCommand(command: string): boolean {
-	const segments = command.split(/[;&|]+/).map((s) => s.trim()).filter(Boolean);
+	const segments = command.split(/[;&|\n]+/).map((s) => s.trim()).filter(Boolean);
 	if (segments.length === 0) return false;
-	return segments.every((segment) => READ_ONLY.test(segment));
+	return segments.every(
+		(segment) => READ_ONLY.test(segment) && !FORBIDDEN_PATTERNS.some((pattern) => pattern.test(segment)),
+	);
 }
 
 type Mode = "plan" | "act";
