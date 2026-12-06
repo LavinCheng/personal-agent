@@ -25,5 +25,6 @@
 - 开工前 `git switch dev && git pull`；收工前 `git status` 确认没有漏提交的文件。详细流程见 `agent/skills/git-flow/SKILL.md`（`/skill:git-flow`）。
 - **提交与推送节奏**：小功能完成就 commit（原子、可单独 revert），不要频繁 push；在一个功能合回 `dev`、一天结束、或开始高风险改动之前，再批量 push 一次。`feature/*` 只在本地，不推远端。push 前先跑测试，并看一眼 `git log origin/dev..dev`。
 - 提交信息：`type(scope): 中文摘要`，例如 `fix(api): 修复空列表导致的 500`。
+- **验证性代码不入库**：实验、探针、一次性 demo 验证完就删，不提交也不合并；仓库只放平台能力和正式功能。
 - 临时文件放 `./.tmp/`，任务结束前清理。
 - 涉及密钥时只用环境变量或 `.env`，绝不把真实密钥写进代码、日志或提交。
