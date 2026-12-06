@@ -19,6 +19,13 @@ const MAX_OUTPUT_CHARS = 20_000;
 const MAX_JOBS = 4;
 const WIDGET_KEY = "subagents";
 
+/** 子 agent 的工具白名单：能干活，但不能编排、不能切会话、不能改运行环境。 */
+export const DEFAULT_CHILD_TOOLS = "read,bash,edit,write,grep,find,ls,code_search";
+
+function childTools(): string {
+	return process.env.PA_SUBAGENT_TOOLS ?? DEFAULT_CHILD_TOOLS;
+}
+
 const ROLE_PROMPTS: Record<string, string> = {
 	executor: "你是执行者。完成任务，最小改动，最后报告：改了哪些文件、为什么、如何验证。",
 	planner: "你是规划者。只读探索，不要修改文件。输出编号计划：目标 / 涉及文件 / 验收标准 / 风险。",
@@ -34,9 +41,9 @@ export function buildArgs(
 	cliPath: string,
 	prompt: string,
 	agentDir: string,
-	options: { persistSession?: boolean; name?: string } = {},
+	options: { persistSession?: boolean; name?: string; tools?: string } = {},
 ): string[] {
-	const args = [cliPath, "--agent-dir", agentDir];
+	const args = [cliPath, "--agent-dir", agentDir, "--tools", options.tools ?? childTools()];
 	if (options.persistSession) {
 		if (options.name) args.push("--name", options.name);
 	} else {

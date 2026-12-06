@@ -140,3 +140,15 @@ test("结果文件轮转只保留最近 N 个", async () => {
 	const left = await rd(dir);
 	assert.equal(left.length, 3);
 });
+
+test("子 agent 默认只拿到受限工具集", () => {
+	delete process.env.PA_SUBAGENT_TOOLS;
+	const args = buildArgs("/cli.js", "hi", "/agent");
+	const index = args.indexOf("--tools");
+	assert.ok(index >= 0);
+	assert.equal(args[index + 1], "read,bash,edit,write,grep,find,ls,code_search");
+	assert.ok(!args[index + 1].includes("subagent"));
+	process.env.PA_SUBAGENT_TOOLS = "read,bash";
+	assert.equal(buildArgs("/cli.js", "hi", "/agent")[index + 1], "read,bash");
+	delete process.env.PA_SUBAGENT_TOOLS;
+});

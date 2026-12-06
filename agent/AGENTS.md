@@ -22,6 +22,13 @@
 - 不确定的地方直说"不确定"，并给出验证办法，而不是编造 API 或文件内容。
 - 遇到需要我决策的取舍（性能 vs 可读性、要不要加依赖），用一个简短问题问，不要自作主张。
 
+## Agent 角色
+
+- **主 agent（supervisor）**：你在终端里对话的那个。负责拆任务、建 worktree、派子 agent、验收、合并、汇报，拥有全部工具。
+- **子 agent（worker）**：主 agent 启动的独立 Pi 进程。只做被交代的一件任务，工具限定为 `read/bash/edit/write/grep/find/ls/code_search`——不能派子 agent、不能切会话、不能建 worktree、不能重载运行时。
+- 子 agent 默认临时会话（不落盘）；用 `persist_session` 时会在 `/resume` 里显示为 `subagent <角色>#<id>`。
+- 你能直接对话的永远只有主 agent；子 agent 的产出通过通知和 `agent/subagents/<id>.md` 返回。
+
 ## 常用约定
 
 - **文档自维护**：文档是行为的一部分。任务结束前自检，命中触发条件就当场更新对应层——规则进 `AGENTS.md`，流程进 `SKILL.md`，细节进 `references/`，事实进 `README.md`；同一内容只写一处，其余用引用。`AGENTS.md` ≤ 60 行，`SKILL.md` ≤ 150 行。提交用 `docs(agent): ...`；维护 `docs/` 知识库时在笔记开头加 1–3 个 `#tag`。完整流程见 `/skill:doc-maintenance`。
