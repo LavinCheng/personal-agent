@@ -1,0 +1,6 @@
+{
+  "name": "worktree-extension",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --experimental-strip-types --test test/worktree.test.ts" }
+}
