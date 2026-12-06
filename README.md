@@ -47,7 +47,7 @@ personal-agent/
 
 ## 版本管理与分支
 
-仓库本体在 `~/work/local_git/personal-agent.git`（本地裸仓库，当 GitHub 用），工作区 `origin` 已指向它。
+代码托管在 GitHub 私有仓库 [LavinCheng/personal-agent](https://github.com/LavinCheng/personal-agent)（`origin`）。本地裸仓库 `~/work/local_git/personal-agent.git` 保留为 `local` 备份，push 时两个远端一起更新。
 
 常驻分支只有两个：
 
@@ -57,7 +57,7 @@ personal-agent/
 `feature/*`、`release/*`、`hotfix/*` 按需创建、合并后删除。开发时从 `dev` 开 feature，验证完再 `--no-ff` 合回；`dev` 自身只产生合并提交。提交节奏：小功能完成就 commit，按功能/按天批量 push，`feature/*` 不推远端。完整流程见 `agent/skills/git-flow/SKILL.md`，交互里用 `/skill:git-flow` 加载；硬性规则已写进 `agent/AGENTS.md`。
 
 ```bash
-git clone ~/work/local_git/personal-agent.git
+git clone git@github.com:LavinCheng/personal-agent.git
 ```
 
 ## 文档自维护

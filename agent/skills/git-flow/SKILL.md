@@ -43,6 +43,7 @@ commit 和 push 是两件事，不要绑定：
   3. 开始高风险改动（批量重命名、删文件、改配置）之前；
   4. 换机器或需要备份之前。
 - `feature/*` 只在本地存在，不推远端，合并后直接删。
+- 远端两个：`origin` = GitHub 私有仓库（默认 push 目标），`local` = 本机裸仓库备份。批量 push 时两个都推：`git push origin && git push local --all --tags`。
 - push 前四件事：`git status` 干净、相关测试跑过、`git log origin/dev..dev` 确认将推的提交、`git diff origin/dev..dev --stat` 看改动范围。
 - 硬上限：**未推送的提交不超过一天工作量**。连续多天不 push 时，每天至少扫一眼 `git log --oneline -10`，防止攒出一堆说不清的提交。
 
