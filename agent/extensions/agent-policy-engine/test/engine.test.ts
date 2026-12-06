@@ -82,3 +82,27 @@ test("engine 放行只读工具", () => {
 	assert.equal(evaluate("read", { path: ".env" }, CWD), undefined);
 	assert.equal(evaluate("ls", { path: "." }, CWD), undefined);
 });
+
+test("worktree 根目录内允许写入与递归删除", async () => {
+	const { mkdtemp } = await import("node:fs/promises");
+	const { tmpdir } = await import("node:os");
+	const path = await import("node:path");
+	const root = await mkdtemp(path.join(tmpdir(), "pa-wt-"));
+	process.env.PA_WORKTREE_ROOT = root;
+	try {
+		assert.equal(checkPath(path.join(root, "feature", "a.ts"), CWD), undefined);
+		assert.equal(checkBash(`rm -rf ${root}/build`, CWD), undefined);
+		assert.ok(checkPath("/etc/hosts", CWD));
+		assert.equal(checkBash("rm -rf /tmp/other", CWD), "禁止递归删除项目/worktree 外的路径");
+	} finally {
+		delete process.env.PA_WORKTREE_ROOT;
+	}
+});
+
+test("master 分支冻结", () => {
+	for (const command of ["git push origin master", "git checkout master", "git merge feature/x master", "git reset --hard master"]) {
+		assert.equal(checkBash(command, CWD), "master 分支冻结，需要人工操作");
+	}
+	assert.equal(checkBash("git log master", CWD), undefined);
+	assert.equal(checkBash("git diff master..dev", CWD), undefined);
+});
