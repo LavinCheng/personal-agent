@@ -511,6 +511,50 @@ export default function (pi: ExtensionAPI) {
 		},
 	});
 
+	pi.registerCommand("delegate", {
+		description: "把任务派给后台子 agent（/delegate 任务描述），主会话保持可交互",
+		handler: async (args: string, ctx) => {
+			if (!args.trim()) {
+				ctx.ui.notify("用法：/delegate <任务描述>", "info");
+				return;
+			}
+			manager.bind(ctx);
+			try {
+				const job = manager.start({
+					task: args,
+					role: "executor",
+					cwd: ctx.cwd,
+					parentSessionId: ctx.sessionManager?.getSessionId?.(),
+				});
+				ctx.ui.notify(`已派给 executor#${job.id}，完成后会汇报`, "info");
+			} catch (error) {
+				ctx.ui.notify(error instanceof Error ? error.message : String(error), "error");
+			}
+		},
+	});
+
+	pi.registerCommand("review", {
+		description: "派一个评审子 agent（/review 目标或要求）",
+		handler: async (args: string, ctx) => {
+			if (!args.trim()) {
+				ctx.ui.notify("用法：/review <要评审的目标>", "info");
+				return;
+			}
+			manager.bind(ctx);
+			try {
+				const job = manager.start({
+					task: `评审 ${args}`,
+					role: "reviewer",
+					cwd: ctx.cwd,
+					parentSessionId: ctx.sessionManager?.getSessionId?.(),
+				});
+				ctx.ui.notify(`已派给 reviewer#${job.id}，完成后会汇报`, "info");
+			} catch (error) {
+				ctx.ui.notify(error instanceof Error ? error.message : String(error), "error");
+			}
+		},
+	});
+
 	pi.registerCommand("subagents", {
 		description: "列出后台子 agent",
 		handler: async (_args, ctx) => {

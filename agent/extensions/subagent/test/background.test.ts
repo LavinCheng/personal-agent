@@ -19,9 +19,11 @@ function makeHarness() {
 	const tools: Record<string, { execute: (...args: never[]) => Promise<Result> }> = {};
 	const sent: string[] = [];
 	const widgets: Array<string[] | undefined> = [];
+	const commands: Record<string, (args: string, ctx: unknown) => Promise<void>> = {};
 	const pi = {
 		on: () => {},
-		registerCommand: () => {},
+		registerCommand: (name: string, def: { handler: (args: string, ctx: unknown) => Promise<void> }) =>
+			(commands[name] = def.handler),
 		registerTool: (def: { name: string }) => {
 			tools[def.name] = def as never;
 		},
@@ -37,7 +39,7 @@ function makeHarness() {
 		},
 	};
 	subagentExtension(pi as never);
-	return { tools, ctx: ctx as never, sent, widgets };
+	return { tools, commands, ctx: ctx as never, sent, widgets };
 }
 
 async function waitFor(check: () => boolean | Promise<boolean>, timeoutMs = 10_000): Promise<void> {
@@ -171,4 +173,21 @@ test("子 agent 默认只拿到受限工具集", () => {
 	process.env.PA_SUBAGENT_TOOLS = "read,bash";
 	assert.equal(buildArgs("/cli.js", "hi", "/agent")[index + 1], "read,bash");
 	delete process.env.PA_SUBAGENT_TOOLS;
+});
+
+test("/delegate 立即派发并回到可交互", async () => {
+	process.env.STUB_DELAY = "500";
+	process.env.PA_SUBAGENT_DIR = await mkdtemp(path.join(tmpdir(), "pa-delegate-"));
+	const { commands, ctx } = makeHarness();
+	let note = "";
+	const commandCtx = {
+		cwd: "/tmp",
+		sessionManager: { getSessionId: () => "parent-1" },
+		hasUI: true,
+		ui: { notify: (message: string) => (note = message) },
+	};
+	await commands.delegate("重构登录模块", commandCtx);
+	assert.match(note, /executor#[a-z0-9]+/);
+	assert.match(note, /完成后会汇报/);
+	void ctx;
 });
