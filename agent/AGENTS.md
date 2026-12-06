@@ -25,7 +25,8 @@
 - 开工前 `git switch dev && git pull`；收工前 `git status` 确认没有漏提交的文件。详细流程见 `agent/skills/git-flow/SKILL.md`（`/skill:git-flow`）。
 - **提交与推送节奏**：小功能完成就 commit（原子、可单独 revert），不要频繁 push；在一个功能合回 `dev`、一天结束、或开始高风险改动之前，再批量 push 一次。工作分支只在本地，不推远端。push 前先跑测试，并看一眼 `git log origin/dev..dev`。
 - 提交信息：`type(scope): 中文摘要`，例如 `fix(api): 修复空列表导致的 500`。
-- **分支命名**：`feature/<名字>` 是要合入的新能力；`fix/<名字>` 修 bug；`docs/<名字>` 纯文档；`spike/<名字>` 验证性/一次性代码（验证完删除，不合入）；`release/<版本>`、`hotfix/<名字>` 走发版流程。
-- **验证性代码不入库，也不占 `feature/*`**：实验、探针、一次性 demo 用 `spike/*` 或干脆不建分支，验证完就删；`feature/*` 只放确定要合入的正式改动。
+- **分支命名**：`feature/<名字>` 是要合入的新能力；`fix/<名字>` 修 bug；`docs/<名字>` 纯文档；`release/<版本>`、`hotfix/<名字>` 走发版流程。
+- **验证与测试不建分支**：实验、探针、集成验证都在 `.tmp/` 或 `/tmp` 的临时副本里跑，测完删除；不新建分支、不占 `feature/*`，结论写进文档。
+- **提交范围**：`AGENTS.md`、`skills/**`、`README.md` 是行为文档，可以提交；系统配置 JSON（`agent/settings.json`、`agent/models-store.json` 等）可以提交；`docs/` 知识库只留本地，不建分支、不提交。
 - 临时文件放 `./.tmp/`，任务结束前清理。
 - 涉及密钥时只用环境变量或 `.env`，绝不把真实密钥写进代码、日志或提交。
