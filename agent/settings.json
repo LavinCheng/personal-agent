@@ -10,7 +10,9 @@
     "write",
     "grep",
     "find",
-    "ls"
+    "ls",
+    "+codemode",
+    "+tool_search"
   ],
   "enableSkillCommands": true,
   "compaction": {
