@@ -7,11 +7,8 @@
  */
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
-const STATUS_KEY = "session-name";
-const STATUS_MAX_COLUMNS = 30;
 const AUTO_NAME_MAX_COLUMNS = 24;
 const TITLE_MAX_COLUMNS = 40;
-const EMPTY_LABEL = "(未命名)";
 
 /** 全角/宽字符占两列；只覆盖常见范围，够用即可。 */
 function charWidth(codePoint: number): number {
@@ -58,12 +55,12 @@ export function deriveName(prompt: string): string | undefined {
 	return truncateByColumns(line, AUTO_NAME_MAX_COLUMNS);
 }
 
+/** Pi 自带页脚已经显示会话名，这里只维护终端标题，避免重复占位。 */
 function render(pi: ExtensionAPI, ctx: ExtensionContext): void {
 	if (!ctx.hasUI) return;
 	const raw = pi.getSessionName();
-	const label = raw ? truncateByColumns(cleanName(raw), STATUS_MAX_COLUMNS) : EMPTY_LABEL;
-	ctx.ui.setStatus(STATUS_KEY, label);
-	ctx.ui.setTitle(`pi · ${truncateByColumns(label, TITLE_MAX_COLUMNS)}`);
+	const label = raw ? truncateByColumns(cleanName(raw), TITLE_MAX_COLUMNS) : "pi";
+	ctx.ui.setTitle(label === "pi" ? "pi" : `pi · ${label}`);
 }
 
 export default function (pi: ExtensionAPI) {
