@@ -60,6 +60,28 @@ personal-agent/
 git clone git@github.com:LavinCheng/personal-agent.git
 ```
 
+## Supervisor 模式
+
+用户说"自己判断 / 我去忙"时，Agent 按 `supervisor` 技能自主推进：写工作日志、建 worktree、派子 agent、测试通过后合入 `dev`，只在里程碑和最终交付时确认。
+
+```bash
+# 工作日志（本地，不进 git）
+/worklog 完成 memory 的 /forget
+# 切换会话并带上工作日志
+/handoff
+# 让模型自己重载扩展
+# 工具：reload_now
+```
+
+| 工具 | 作用 |
+| --- | --- |
+| `worktree_create` / `worktree_list` / `worktree_remove` | 管理 `~/work/pa-worktrees` 下的分支目录 |
+| `subagent`（cwd） | 在指定 worktree 里干活，主会话留在 `dev` |
+| `session_restart` | 本轮结束后切新会话，带上工作日志 |
+| `reload_now` | 本轮结束后重载扩展与资源 |
+
+`master` 分支由护栏冻结：任何修改性 git 操作都会被拦。
+
 ## 评估回放
 
 用历史会话做回放，对比改 prompt / 换模型前后的差异：
