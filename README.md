@@ -64,6 +64,12 @@ git clone git@github.com:LavinCheng/personal-agent.git
 
 用户说"自己判断 / 我去忙"时，Agent 按 `supervisor` 技能自主推进：写工作日志、建 worktree、派子 agent、测试通过后合入 `dev`，只在里程碑和最终交付时确认。
 
+每个项目建议常驻一个 supervisor 会话：
+
+```bash
+pa --name "supervisor · $(basename "$PWD")"
+```
+
 ```bash
 # 工作日志（本地，不进 git）
 /worklog 完成 memory 的 /forget
@@ -81,6 +87,8 @@ git clone git@github.com:LavinCheng/personal-agent.git
 | `reload_now` | 本轮结束后重载扩展与资源 |
 | `/audit [n]` | 查看最近的关键动作记录（reload、合并、handoff、子 agent 等） |
 | `/sessions` 或 `Ctrl+S` | 会话列表（● 当前 · ↑ 父 · ↳ 子），选中后在新 iTerm2 窗口打开 |
+| `/delegate <任务>` | 把任务派给后台 executor，主会话保持可交互 |
+| `/review <目标>` | 派一个 reviewer 子 agent |
 
 `master` 分支由护栏冻结：任何修改性 git 操作都会被拦。
 
