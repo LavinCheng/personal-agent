@@ -30,8 +30,20 @@ export function buildPrompt(role: string, task: string): string {
 	return `${prefix}\n\n任务：\n${task.trim()}`;
 }
 
-export function buildArgs(cliPath: string, prompt: string, agentDir: string): string[] {
-	return [cliPath, "--agent-dir", agentDir, "--no-session", "-p", prompt];
+export function buildArgs(
+	cliPath: string,
+	prompt: string,
+	agentDir: string,
+	options: { persistSession?: boolean; name?: string } = {},
+): string[] {
+	const args = [cliPath, "--agent-dir", agentDir];
+	if (options.persistSession) {
+		if (options.name) args.push("--name", options.name);
+	} else {
+		args.push("--no-session");
+	}
+	args.push("-p", prompt);
+	return args;
 }
 
 export function truncateOutput(text: string, limit = MAX_OUTPUT_CHARS): string {
@@ -100,7 +112,13 @@ export class SubagentManager {
 		return [...this.jobs.values()];
 	}
 
-	start(input: { task: string; role?: string; timeoutSeconds?: number }): Job {
+	start(input: {
+		task: string;
+		role?: string;
+		timeoutSeconds?: number;
+		cwd?: string;
+		persistSession?: boolean;
+	}): Job {
 		if (this.running().length >= MAX_JOBS) {
 			throw new Error(`同时最多 ${MAX_JOBS} 个子 agent，先等一个完成或取消`);
 		}
@@ -124,10 +142,18 @@ export class SubagentManager {
 		});
 
 		const prompt = buildPrompt(role, input.task);
-		const child = spawn(process.execPath, buildArgs(cliPath(), prompt, getAgentDir()), {
-			stdio: ["ignore", "pipe", "pipe"],
-			timeout: timeoutSeconds * 1000,
-		});
+		const child = spawn(
+			process.execPath,
+			buildArgs(cliPath(), prompt, getAgentDir(), {
+				persistSession: input.persistSession,
+				name: `subagent ${role}#${id}`,
+			}),
+			{
+				cwd: input.cwd,
+				stdio: ["ignore", "pipe", "pipe"],
+				timeout: timeoutSeconds * 1000,
+			},
+		);
 		job.child = child;
 
 		let stdout = "";
@@ -310,11 +336,23 @@ export default function (pi: ExtensionAPI) {
 				}),
 			),
 			timeout_seconds: Type.Optional(Type.Number({ description: "超时秒数，默认 180", minimum: 10, maximum: 900 })),
+			cwd: Type.Optional(
+				Type.String({ description: "子 agent 的工作目录；配合 git worktree 可让主会话留在 dev、改动在独立目录进行" }),
+			),
+			persist_session: Type.Optional(
+				Type.Boolean({ description: "true 则子 agent 的会话落盘并出现在 /resume 列表（默认 false，临时会话）" }),
+			),
 			wait: Type.Optional(Type.Boolean({ description: "true 则等待完成并直接返回结果（默认 false，后台运行）" })),
 		}),
 		async execute(_toolCallId, params, _signal, onUpdate, ctx) {
 			manager.bind(ctx);
-			const job = manager.start({ task: params.task, role: params.role, timeoutSeconds: params.timeout_seconds });
+			const job = manager.start({
+				task: params.task,
+				role: params.role,
+				timeoutSeconds: params.timeout_seconds,
+				cwd: params.cwd ?? ctx.cwd,
+				persistSession: params.persist_session,
+			});
 
 			if (params.wait) {
 				onUpdate?.({ content: [{ type: "text", text: `${job.role}#${job.id} 运行中…` }], details: {} });
@@ -335,7 +373,7 @@ export default function (pi: ExtensionAPI) {
 				content: [
 					{
 						type: "text",
-						text: `已启动 ${job.role} 子 agent：${job.id}（后台运行）。\n用 subagent_status 查看进度，subagent_result 取结果，subagent_cancel 取消。`,
+						text: `已启动 ${job.role} 子 agent：${job.id}（后台运行${params.cwd ? `，目录 ${params.cwd}` : ""}）。\n用 subagent_status 查看进度，subagent_result 取结果，subagent_cancel 取消。`,
 					},
 				],
 				details: { id: job.id, role: job.role, status: job.status },

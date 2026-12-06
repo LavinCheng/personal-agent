@@ -3,13 +3,13 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import subagentExtension from "../index.ts";
+import subagentExtension, { buildArgs } from "../index.ts";
 
 const workDir = await mkdtemp(path.join(tmpdir(), "pa-sub-test-"));
 const STUB = path.join(workDir, "stub.js");
 await writeFile(
 	STUB,
-	'const delay = Number(process.env.STUB_DELAY || 100);\nsetTimeout(() => { console.log("done: stub"); process.exit(0); }, delay);\n',
+	'const delay = Number(process.env.STUB_DELAY || 100);\nsetTimeout(() => { console.log("done: stub cwd=" + process.cwd()); process.exit(0); }, delay);\n',
 );
 process.env.PA_SUBAGENT_BIN = STUB;
 
@@ -103,4 +103,25 @@ test("超过并发上限时拒绝", async () => {
 		await tools.subagent.execute(String(i), { task: `任务 ${i}` } as never, undefined, undefined, ctx);
 	}
 	await assert.rejects(() => tools.subagent.execute("9", { task: "第五个" } as never, undefined, undefined, ctx));
+});
+
+test("persist_session 开启时落盘并带名字", () => {
+	const persisted = buildArgs("/cli.js", "hi", "/agent", { persistSession: true, name: "subagent reviewer#ab12" });
+	assert.ok(persisted.includes("--name"));
+	assert.ok(persisted.includes("subagent reviewer#ab12"));
+	assert.ok(!persisted.includes("--no-session"));
+
+	const ephemeral = buildArgs("/cli.js", "hi", "/agent");
+	assert.ok(ephemeral.includes("--no-session"));
+});
+
+test("cwd 参数让子 agent 在指定目录工作", async () => {
+	process.env.STUB_DELAY = "100";
+	const { tools, ctx } = makeHarness();
+	const target = await mkdtemp(path.join(tmpdir(), "pa-sub-cwd-"));
+	const started = await tools.subagent.execute("1", { task: "看目录", cwd: target } as never, undefined, undefined, ctx);
+	const id = started.details.id!;
+	await waitFor(async () => (await statusOf(tools, ctx, id)).includes("done"));
+	const result = await tools.subagent_result.execute("2", { id } as never, undefined, undefined, ctx);
+	assert.ok(result.content[0].text.includes(target));
 });
