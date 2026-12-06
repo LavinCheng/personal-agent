@@ -17,12 +17,12 @@ if [ -f "$ROOT/.env" ]; then
 fi
 
 if [ -z "${DEEPSEEK_API_KEY:-}" ]; then
-  cat >&2 <<'EOF'
+  cat >&2 <<EOF
 [pa] 缺少 DEEPSEEK_API_KEY。
 
 二选一：
-  1) 写入 ~/work/personal-agent/.env：DEEPSEEK_API_KEY=sk-xxxx
-  2) 当前 shell 导出：           export DEEPSEEK_API_KEY=sk-xxxx
+  1) 写入 $ROOT/.env：DEEPSEEK_API_KEY=sk-xxxx
+  2) 当前 shell 导出：export DEEPSEEK_API_KEY=sk-xxxx
 
 Key 申请：https://platform.deepseek.com/api_keys
 EOF

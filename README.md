@@ -88,7 +88,11 @@ PA_MODEL=deepseek/deepseek-v4-pro pa # 换模型（V4-Pro 即将下线，一般�
 
 默认 `deepseek-flash` + `medium`：日常改代码够用且便宜。复杂重构或疑难 bug 可以临时上 `high`。
 
-要改默认值，编辑 `agent/settings.json` 的 `defaultModel` / `defaultThinkingLevel`，或 `.env` 里的 `PA_MODEL` / `PA_THINKING`。
+默认模型的优先级（从高到低）：
+
+1. 环境变量 `PA_MODEL` / `PA_THINKING`（可写进 `.env`）
+2. `bin/pa` 内置默认值：`deepseek/deepseek-flash` + `medium`
+3. `agent/settings.json` 的 `defaultModel` / `defaultThinkingLevel`——只在直接用 `pi` 启动（不经过 `bin/pa`）时生效
 
 ## 定制成"你的" Agent
 
