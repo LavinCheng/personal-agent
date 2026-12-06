@@ -76,10 +76,13 @@ export class SubagentManager {
 	private readonly pi: ExtensionAPI;
 	private readonly autoWake: boolean;
 	private readonly outputDir: string;
+	private pending: Job[] = [];
+	private wakeTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(pi: ExtensionAPI, options: { autoWake?: boolean } = {}) {
 		this.pi = pi;
-		this.autoWake = options.autoWake ?? false;
+		// 默认完成后唤醒主 agent 做一次汇报；PA_SUBAGENT_AUTO_WAKE=0 关闭。
+		this.autoWake = options.autoWake ?? process.env.PA_SUBAGENT_AUTO_WAKE !== "0";
 		this.outputDir = process.env.PA_SUBAGENT_DIR ?? path.join(getAgentDir(), "subagents");
 	}
 
@@ -181,6 +184,9 @@ export class SubagentManager {
 		this.cancelAll();
 		if (this.ticker) clearInterval(this.ticker);
 		this.ticker = undefined;
+		if (this.wakeTimer) clearTimeout(this.wakeTimer);
+		this.wakeTimer = undefined;
+		this.pending = [];
 		try {
 			this.ctx?.ui.setWidget(WIDGET_KEY, undefined);
 		} catch {
@@ -205,7 +211,47 @@ export class SubagentManager {
 
 		this.renderWidget();
 		this.notify(job);
-		await this.wakeMainAgent(job);
+		this.scheduleReport(job);
+	}
+
+	/** 3 秒内完成的多个子 agent 合并成一次汇报。 */
+	private scheduleReport(job: Job): void {
+		if (!this.autoWake || job.status === "cancelled") return;
+		this.pending.push(job);
+		if (this.wakeTimer) return;
+		this.wakeTimer = setTimeout(() => {
+			this.wakeTimer = undefined;
+			void this.flushReport();
+		}, 3000);
+	}
+
+	private async flushReport(): Promise<void> {
+		const jobs = this.pending.splice(0).filter((job) => job.status !== "cancelled");
+		if (jobs.length === 0) return;
+		const body = jobs
+			.map((job) => {
+				const state = job.status === "done" ? "完成" : "失败";
+				const excerpt = truncateOutput(job.output, 400);
+				return `### ${job.role}#${job.id} ${state}（${formatDuration(Date.now() - job.startedAt)}）
+任务：${job.task.slice(0, 80)}
+结果文件：${job.outputPath}
+
+${excerpt}`;
+			})
+			.join("\n\n---\n\n");
+		try {
+			await this.pi.sendMessage(
+				{
+					customType: "subagent-result",
+					content: `后台子 agent 有 ${jobs.length} 个结果，请主动向用户简要汇报：结论、影响、建议下一步，不要等待用户询问，也不要粘贴全文。\n\n${body}`,
+					display: true,
+					details: { ids: jobs.map((job) => job.id) },
+				},
+				{ triggerTurn: true, deliverAs: "followUp" },
+			);
+		} catch {
+			// 主 agent 忙时交给队列，失败不影响结果文件
+		}
 	}
 
 	private notify(job: Job): void {
@@ -213,25 +259,6 @@ export class SubagentManager {
 		const state = job.status === "done" ? "完成" : job.status === "cancelled" ? "已取消" : "失败";
 		const elapsed = formatDuration(Date.now() - job.startedAt);
 		this.ctx.ui.notify(`子 agent ${job.role} ${state}（${elapsed}）: ${job.task.slice(0, 40)}`, job.status === "done" ? "info" : "warning");
-	}
-
-	private async wakeMainAgent(job: Job): Promise<void> {
-		if (job.status === "cancelled") return;
-		const summary = job.status === "done" ? "完成" : "失败";
-		const excerpt = truncateOutput(job.output, 600);
-		try {
-			await this.pi.sendMessage(
-				{
-					customType: "subagent-result",
-					content: `子 agent ${job.role}#${job.id} ${summary}（${formatDuration(Date.now() - job.startedAt)}）。\n结果文件：${job.outputPath}\n\n${excerpt}`,
-					display: true,
-					details: { id: job.id, role: job.role, status: job.status },
-				},
-				{ triggerTurn: this.autoWake, deliverAs: "followUp" },
-			);
-		} catch {
-			// 主 agent 正在忙时交给队列，失败也不影响子 agent 结果
-		}
 	}
 
 	private ensureTicker(): void {
@@ -268,7 +295,7 @@ function describe(job: Job): string {
 }
 
 export default function (pi: ExtensionAPI) {
-	const manager = new SubagentManager(pi, { autoWake: process.env.PA_SUBAGENT_AUTO_WAKE === "1" });
+	const manager = new SubagentManager(pi);
 
 	pi.registerTool({
 		name: "subagent",
