@@ -1,0 +1,6 @@
+{
+  "name": "session-tree-extension",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --experimental-strip-types --test test/session-tree.test.ts" }
+}

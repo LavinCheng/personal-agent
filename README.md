@@ -80,6 +80,7 @@ git clone git@github.com:LavinCheng/personal-agent.git
 | `session_restart` | 本轮结束后切新会话，带上工作日志 |
 | `reload_now` | 本轮结束后重载扩展与资源 |
 | `/audit [n]` | 查看最近的关键动作记录（reload、合并、handoff、子 agent 等） |
+| `/sessions` 或 `Ctrl+S` | 会话列表（● 当前 · ↑ 父 · ↳ 子），选中后在新 iTerm2 窗口打开 |
 
 `master` 分支由护栏冻结：任何修改性 git 操作都会被拦。
 

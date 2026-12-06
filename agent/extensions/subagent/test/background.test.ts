@@ -105,14 +105,34 @@ test("超过并发上限时拒绝", async () => {
 	await assert.rejects(() => tools.subagent.execute("9", { task: "第五个" } as never, undefined, undefined, ctx));
 });
 
-test("persist_session 开启时落盘并带名字", () => {
-	const persisted = buildArgs("/cli.js", "hi", "/agent", { persistSession: true, name: "subagent reviewer#ab12" });
+test("子 agent 默认落盘，显式 false 才临时", () => {
+	const persisted = buildArgs("/cli.js", "hi", "/agent", {
+		name: "subagent reviewer#ab12",
+		sessionId: "child-1",
+		appendSystemPrompt: "父会话 ID: p1",
+	});
 	assert.ok(persisted.includes("--name"));
 	assert.ok(persisted.includes("subagent reviewer#ab12"));
+	assert.ok(persisted.includes("--session-id"));
+	assert.ok(persisted.includes("child-1"));
+	assert.ok(persisted.includes("--append-system-prompt"));
 	assert.ok(!persisted.includes("--no-session"));
 
-	const ephemeral = buildArgs("/cli.js", "hi", "/agent");
+	const ephemeral = buildArgs("/cli.js", "hi", "/agent", { persistSession: false });
 	assert.ok(ephemeral.includes("--no-session"));
+});
+
+test("父子链接写入与覆盖", async () => {
+	const { rename, readFile } = await import("node:fs/promises");
+	const dir = await mkdtemp(path.join(tmpdir(), "pa-links-"));
+	const file = path.join(dir, "session-links.json");
+	const { recordSessionLink } = await import("../index.ts");
+	await recordSessionLink(file, { childId: "c1", parentId: "p1", role: "reviewer", task: "评审", createdAt: "t" });
+	await recordSessionLink(file, { childId: "c1", parentId: "p2", role: "reviewer", task: "重审", createdAt: "t2" });
+	const data = JSON.parse(await readFile(file, "utf8"));
+	assert.equal(data.links.length, 1);
+	assert.equal(data.links[0].parentId, "p2");
+	assert.ok(rename);
 });
 
 test("cwd 参数让子 agent 在指定目录工作", async () => {
