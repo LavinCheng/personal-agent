@@ -1,0 +1,111 @@
+/**
+ * Plan / Act 模式。
+ *
+ * Plan：只读。工具集收缩为 read/bash/grep/find/ls，bash 只允许只读命令，
+ *       系统提示词要求输出编号计划（目标 / 涉及文件 / 验收标准）。
+ * Act ：/act 确认后恢复原来的工具集，进入执行。
+ *
+ * 状态写进会话条目，resume 后恢复。
+ */
+import { type ExtensionAPI, type ExtensionContext, isToolCallEventType } from "@earendil-works/pi-coding-agent";
+
+const ENTRY_TYPE = "plan-act";
+const STATUS_KEY = "mode";
+const PLAN_TOOLS = ["read", "bash", "grep", "find", "ls"];
+
+const READ_ONLY = /^(?:ls|cat|head|tail|grep|rg|find|pwd|wc|sort|uniq|diff|file|stat|tree|git\s+(?:status|diff|log|show|branch|remote|rev-parse|ls-files))\b/;
+
+const PLAN_INSTRUCTIONS = `当前处于规划模式（只读）：不要修改任何文件，不要执行有副作用的命令。
+
+输出一份可验收的计划，格式：
+1. <步骤> — 涉及 <文件> — 验收：<可验证的结果>
+2. ...
+
+最后列出：风险点、需要用户确认的取舍。计划完成后等待用户执行 /act。`;
+
+export function isReadOnlyCommand(command: string): boolean {
+	const segments = command.split(/[;&|]+/).map((s) => s.trim()).filter(Boolean);
+	if (segments.length === 0) return false;
+	return segments.every((segment) => READ_ONLY.test(segment));
+}
+
+type Mode = "plan" | "act";
+
+export default function (pi: ExtensionAPI) {
+	let mode: Mode = "act";
+	let savedTools: string[] | undefined;
+
+	function applyTools(): void {
+		if (mode === "plan") {
+			if (!savedTools) savedTools = pi.getActiveTools();
+			pi.setActiveTools(PLAN_TOOLS);
+			return;
+		}
+		if (savedTools) {
+			pi.setActiveTools(savedTools);
+			savedTools = undefined;
+		}
+	}
+
+	function render(ctx: ExtensionContext): void {
+		if (ctx.hasUI) ctx.ui.setStatus(STATUS_KEY, mode === "plan" ? "PLAN" : undefined);
+	}
+
+	function setMode(next: Mode, ctx: ExtensionContext): void {
+		if (mode === next) return;
+		mode = next;
+		pi.appendEntry(ENTRY_TYPE, { mode });
+		applyTools();
+		render(ctx);
+	}
+
+	pi.registerCommand("plan", {
+		description: "进入/退出只读规划模式",
+		handler: async (_args: string, ctx: ExtensionContext) => {
+			setMode(mode === "plan" ? "act" : "plan", ctx);
+			ctx.ui.notify(mode === "plan" ? "已进入规划模式（只读）" : "已退出规划模式", "info");
+		},
+	});
+
+	pi.registerCommand("act", {
+		description: "批准计划，恢复写权限并进入执行",
+		handler: async (_args: string, ctx: ExtensionContext) => {
+			if (mode !== "plan") {
+				ctx.ui.notify("当前不在规划模式，直接执行即可", "info");
+				return;
+			}
+			const approved = ctx.hasUI ? await ctx.ui.confirm("执行计划？", "将恢复写权限并开始执行。") : true;
+			if (!approved) return;
+			setMode("act", ctx);
+			ctx.ui.notify("已进入执行模式", "info");
+		},
+	});
+
+	pi.on("session_start", async (_event, ctx) => {
+		const entries = ctx.sessionManager.getEntries();
+		for (let i = entries.length - 1; i >= 0; i--) {
+			const entry = entries[i];
+			if (entry.type === "custom" && entry.customType === ENTRY_TYPE) {
+				mode = (entry.data as { mode?: Mode } | undefined)?.mode ?? "act";
+				break;
+			}
+		}
+		applyTools();
+		render(ctx);
+	});
+
+	pi.on("before_agent_start", async (event) => {
+		if (mode !== "plan") return;
+		event.systemPromptOptions.sections.plan_mode = PLAN_INSTRUCTIONS;
+	});
+
+	pi.on("tool_call", async (event) => {
+		if (mode !== "plan") return;
+		if (isToolCallEventType("bash", event) && !isReadOnlyCommand(event.input.command)) {
+			return { block: true, reason: "规划模式只允许只读命令；需要执行请先 /act" };
+		}
+		if (isToolCallEventType("write", event) || isToolCallEventType("edit", event)) {
+			return { block: true, reason: "规划模式不允许修改文件；需要修改请先 /act" };
+		}
+	});
+}
