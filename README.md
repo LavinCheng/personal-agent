@@ -60,6 +60,18 @@ personal-agent/
 git clone git@github.com:LavinCheng/personal-agent.git
 ```
 
+## 评估回放
+
+用历史会话做回放，对比改 prompt / 换模型前后的差异：
+
+```bash
+bin/pa-eval list                # 列出会话：轮数、费用、首条问题
+bin/pa-eval show <id>           # 看某个会话的完整问题列表
+bin/pa-eval replay <id> --run   # 重跑（默认只跑第一轮，要求工作区干净）
+```
+
+不加 `--run` 是 dry-run，只打印将重跑什么。输出写到 `.eval/`（已忽略）。
+
 ## 文档自维护
 
 Agent 的文档分四层：`AGENTS.md`（常驻规则）、`skills/<名字>/SKILL.md`（流程）、`skills/<名字>/references/`（细节）、`README.md`（给人看的事实）。同一内容只写一处，其余用引用。
