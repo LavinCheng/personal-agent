@@ -52,15 +52,26 @@ export async function appendMemory(file: string, text: string): Promise<void> {
 
 const MAX_INJECT_CHARS = 4000;
 
-export function buildMemoryMessage(content: string): string | undefined {
+export type Clipped = { text: string; omitted: number };
+
+/** 保留尾部（最新条目），从完整行开始，且不切开 emoji 的代理对。 */
+export function clipMemory(content: string, max = MAX_INJECT_CHARS): Clipped {
 	const trimmed = content.trim();
-	if (!trimmed) return undefined;
-	// 保留尾部：最新条目追加在文件末尾，截头会把刚记的东西丢掉。
-	const clipped =
-		trimmed.length > MAX_INJECT_CHARS
-			? `…（已省略前 ${trimmed.length - MAX_INJECT_CHARS} 字）\n${trimmed.slice(-MAX_INJECT_CHARS)}`
-			: trimmed;
-	return `<memory>\n以下是用户维护的长期记忆，按需参考，不要逐条复述：\n\n${clipped}\n</memory>`;
+	if (trimmed.length <= max) return { text: trimmed, omitted: 0 };
+
+	let tail = trimmed.slice(-max);
+	const newline = tail.indexOf("\n");
+	if (newline >= 0 && newline < tail.length - 1) tail = tail.slice(newline + 1);
+	// 落在代理对中间时，丢掉孤立的低位代理
+	if (/^[\uDC00-\uDFFF]/.test(tail)) tail = tail.slice(1);
+	return { text: tail, omitted: trimmed.length - tail.length };
+}
+
+export function buildMemoryMessage(content: string): string | undefined {
+	const { text, omitted } = clipMemory(content);
+	if (!text) return undefined;
+	const body = omitted > 0 ? `…（已省略较早的 ${omitted} 字）\n${text}` : text;
+	return `<memory>\n以下是用户维护的长期记忆，按需参考，不要逐条复述：\n\n${body}\n</memory>`;
 }
 
 export default function (pi: ExtensionAPI) {
@@ -92,8 +103,9 @@ export default function (pi: ExtensionAPI) {
 					ctx.ui.notify("还没有长期记忆", "info");
 					return;
 				}
-				const note = content.length > 1500 ? `（共 ${content.length} 字，显示前 1500 字）` : "";
-				ctx.ui.notify(`${note}${content.slice(0, 1500)}`, "info");
+				const { text, omitted } = clipMemory(content, 1500);
+				const note = omitted > 0 ? `（共 ${content.length} 字，已省略较早的 ${omitted} 字）` : "";
+				ctx.ui.notify(`${note}${text}`, "info");
 			} catch (error) {
 				ctx.ui.notify(`读取失败：${error instanceof Error ? error.message : String(error)}`, "error");
 			}

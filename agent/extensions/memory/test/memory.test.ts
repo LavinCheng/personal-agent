@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { appendMemory, buildMemoryMessage, readMemory } from "../index.ts";
+import { appendMemory, buildMemoryMessage, clipMemory, readMemory } from "../index.ts";
 
 async function tempFile(): Promise<string> {
 	const dir = await mkdtemp(path.join(tmpdir(), "pa-mem-test-"));
@@ -54,8 +54,19 @@ test("超长时保留尾部并标注省略", async () => {
 	const head = "HEAD_START\n" + "旧".repeat(4000);
 	const message = buildMemoryMessage(`${head}\n- 最新一条`)!;
 	assert.ok(message.includes("- 最新一条"));
-	assert.ok(message.includes("已省略前"));
+	assert.ok(message.includes("已省略较早的"));
 	assert.ok(!message.includes("HEAD_START"));
+});
+
+test("截断从完整行开始", () => {
+	const { text } = clipMemory("第一行很长很长\n第二行\n第三行", 10);
+	assert.ok(text.startsWith("第二行") || text.startsWith("第三行"));
+});
+
+test("不切开 emoji 的代理对", () => {
+	const { text } = clipMemory("a😀😀😀", 3);
+	assert.ok(!/^[\uDC00-\uDFFF]/.test(text));
+	assert.equal([...text].every((char) => char.codePointAt(0)! <= 0x10ffff), true);
 });
 
 test("context 注入记忆，空文件不注入", async () => {
