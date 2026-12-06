@@ -34,5 +34,6 @@
 - **Supervisor 模式**：用户说"自己判断/我去忙"时，按 `/skill:supervisor` 执行——写工作日志、建 worktree、派 subagent、测试通过后合并 `dev`；`master` 冻结，破坏性操作仍需确认。
 - **工作日志**：`agent/worklog.md`（本地，不进 git），每个可验收步骤追加一条；handoff 依赖它。
 - **自我重载**：改完扩展代码用 `reload_now` 工具（或 `/reload-now`），本轮结束后生效。
+- **重要动作留痕**：reload、合并、handoff、worktree、子 agent 会自动写入 `agent/audit.log`（本地）；汇报时可用 `/audit` 核对，不要只凭记忆。
 - 临时文件放 `./.tmp/`，任务结束前清理。
 - 涉及密钥时只用环境变量或 `.env`，绝不把真实密钥写进代码、日志或提交。
