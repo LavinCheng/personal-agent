@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+/**
+ * pa-eval：用历史会话做回放评估。
+ *
+ *   pa-eval list                 列出会话（名称、首条问题、轮数、费用）
+ *   pa-eval show <id>            看某个会话的问题列表
+ *   pa-eval replay <id> --run    重跑问题（默认 dry-run，不调用模型）
+ *
+ * replay 默认只跑第一轮，且要求工作区干净，避免改动叠改动。
+ * 输出写到 .eval/<id>/，方便人工比对两次结果。
+ */
+import { readdir, readFile, mkdir, writeFile } from "node:fs/promises";
+import { execFile, spawn } from "node:child_process";
+import path from "node:path";
+import process from "node:process";
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+
+// 管道给 head/less 时安静退出
+process.stdout.on("error", (error) => {
+	if (error.code === "EPIPE") process.exit(0);
+});
+const AGENT_DIR = process.env.PI_CODING_AGENT_DIR ?? path.join(ROOT, "agent");
+
+async function sessionFiles() {
+	const base = path.join(AGENT_DIR, "sessions");
+	const files = [];
+	let dirs = [];
+	try {
+		dirs = await readdir(base);
+	} catch {
+		return files;
+	}
+	for (const dir of dirs) {
+		const full = path.join(base, dir);
+		let names = [];
+		try {
+			names = await readdir(full);
+		} catch {
+			continue;
+		}
+		for (const name of names) {
+			if (name.endsWith(".jsonl")) files.push(path.join(full, name));
+		}
+	}
+	return files.sort();
+}
+
+async function parseSession(file) {
+	const text = await readFile(file, "utf8");
+	const lines = text.split("\n").filter(Boolean);
+	const info = { file, id: path.basename(file, ".jsonl"), cwd: "", name: "", prompts: [], turns: 0, cost: 0, tokens: 0 };
+	for (const line of lines) {
+		let entry;
+		try {
+			entry = JSON.parse(line);
+		} catch {
+			continue;
+		}
+		if (entry.type === "session") {
+			info.id = entry.id ?? info.id;
+			info.cwd = entry.cwd ?? "";
+			continue;
+		}
+		const message = entry.message;
+		if (entry.type === "message" && message) {
+			if (message.role === "user") {
+				const text = typeof message.content === "string" ? message.content : extractText(message.content);
+				if (text.trim()) info.prompts.push(text.trim());
+			}
+			if (message.role === "assistant") {
+				info.turns += 1;
+				info.cost += message.usage?.cost?.total ?? 0;
+				info.tokens += message.usage?.totalTokens ?? 0;
+			}
+		}
+		if (entry.type === "session_info" && entry.name) info.name = entry.name;
+	}
+	return info;
+}
+
+function extractText(content) {
+	if (!Array.isArray(content)) return "";
+	return content
+		.filter((block) => block?.type === "text")
+		.map((block) => block.text)
+		.join("\n");
+}
+
+function short(text, width = 48) {
+	const oneLine = text.replace(/\s+/g, " ").trim();
+	return oneLine.length > width ? `${oneLine.slice(0, width)}…` : oneLine;
+}
+
+async function list() {
+	const files = await sessionFiles();
+	if (files.length === 0) {
+		console.log("没有会话记录");
+		return;
+	}
+	console.log("ID        轮数  费用     首条问题");
+	for (const file of files) {
+		const info = await parseSession(file);
+		const id = info.id.slice(0, 8);
+		console.log(`${id}  ${String(info.turns).padStart(3)}  $${info.cost.toFixed(4).padStart(6)}  ${short(info.prompts[0] ?? "(空)")}`);
+	}
+}
+
+async function findSession(prefix) {
+	const files = await sessionFiles();
+	const hit = files.find((file) => path.basename(file).includes(prefix));
+	if (!hit) throw new Error(`找不到会话：${prefix}`);
+	return parseSession(hit);
+}
+
+async function show(prefix) {
+	const info = await findSession(prefix);
+	console.log(`ID:    ${info.id}`);
+	console.log(`目录:  ${info.cwd}`);
+	console.log(`名称:  ${info.name || "(未命名)"}`);
+	console.log(`轮数:  ${info.turns}  费用: $${info.cost.toFixed(4)}  tokens: ${info.tokens}`);
+	console.log("\n问题列表：");
+	info.prompts.forEach((prompt, index) => {
+		console.log(`\n[${index + 1}] ${prompt}`);
+	});
+}
+
+function runOnce(prompt) {
+	return new Promise((resolve) => {
+		const started = Date.now();
+		// stdin 必须明确忽略：否则子进程会等管道 EOF，看起来像卡死
+		const child = spawn(path.join(ROOT, "bin", "pa"), ["-p", prompt], {
+			cwd: process.cwd(),
+			stdio: ["ignore", "pipe", "pipe"],
+			timeout: 10 * 60 * 1000,
+		});
+		let stdout = "";
+		let stderr = "";
+		child.stdout.on("data", (chunk) => {
+			if (stdout.length < 4 * 1024 * 1024) stdout += String(chunk);
+		});
+		child.stderr.on("data", (chunk) => {
+			if (stderr.length < 1024 * 1024) stderr += String(chunk);
+		});
+		child.on("error", (error) => resolve({ code: 1, stdout, stderr: `${stderr}${error.message}`, ms: Date.now() - started }));
+		child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr, ms: Date.now() - started }));
+	});
+}
+
+async function gitClean() {
+	return new Promise((resolve) => {
+		execFile("git", ["status", "--porcelain"], { cwd: process.cwd() }, (error, stdout) => {
+			resolve(!error && stdout.trim() === "");
+		});
+	});
+}
+
+async function replay(prefix, args) {
+	const info = await findSession(prefix);
+	const run = args.includes("--run");
+	const limitIndex = args.indexOf("--limit");
+	const limit = limitIndex >= 0 ? Number(args[limitIndex + 1]) : 1;
+	const prompts = info.prompts.slice(0, Number.isFinite(limit) ? limit : 1);
+
+	console.log(`会话 ${info.id.slice(0, 8)}，将回放 ${prompts.length} 条问题`);
+	if (!run) {
+		console.log("（dry-run，不调用模型；加 --run 才会执行）");
+		prompts.forEach((prompt, index) => console.log(`\n[${index + 1}] ${prompt}`));
+		return;
+	}
+	if (!(await gitClean())) {
+		console.error("工作区不干净，回放会产生叠改。先提交或 stash，再重试。");
+		process.exitCode = 1;
+		return;
+	}
+
+	const outDir = path.join(ROOT, ".eval", info.id.slice(0, 8));
+	await mkdir(outDir, { recursive: true });
+	for (const [index, prompt] of prompts.entries()) {
+		process.stdout.write(`\n[${index + 1}/${prompts.length}] 运行中… `);
+		const result = await runOnce(prompt);
+		const file = path.join(outDir, `${String(index + 1).padStart(2, "0")}.md`);
+		await writeFile(
+			file,
+			`# ${info.id.slice(0, 8)} #${index + 1}\n\n## 问题\n\n${prompt}\n\n## 输出\n\n${result.stdout.trim()}\n\n## 错误\n\n${result.stderr.trim()}\n`,
+			"utf8",
+		);
+		console.log(`完成（${(result.ms / 1000).toFixed(1)}s，退出码 ${result.code}）→ ${path.relative(ROOT, file)}`);
+	}
+}
+
+const [command, target, ...rest] = process.argv.slice(2);
+try {
+	if (command === "list" || !command) await list();
+	else if (command === "show") await show(target);
+	else if (command === "replay") await replay(target, rest);
+	else {
+		console.log("用法：pa-eval list | show <id> | replay <id> [--run] [--limit N]");
+		process.exitCode = 1;
+	}
+} catch (error) {
+	console.error(error instanceof Error ? error.message : String(error));
+	process.exitCode = 1;
+}

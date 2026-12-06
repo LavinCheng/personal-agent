@@ -26,10 +26,9 @@ feature        ●──●──●─────●           从 dev 出，�
 | `feature/` | 新能力 | 合入 |
 | `fix/` | 修 bug | 合入 |
 | `docs/` | 纯文档 | 合入 |
-| `spike/` | 验证、探针、一次性 demo | **不合入，验证完删除** |
 | `release/`、`hotfix/` | 发版流程 | 按流程 |
 
-- `spike/*` 写完直接删，内容不留在仓库；验证结论写进 `AGENTS.md` 或对应技能。
+- **验证与测试不建分支**：在 `.tmp/` 或 `/tmp` 的临时副本里跑，测完删除；结论写进 `AGENTS.md` 或对应技能。
 - 所有合并用 `--no-ff`，保留分支痕迹。
 
 ## 开工前
@@ -52,7 +51,7 @@ commit 和 push 是两件事，不要绑定：
   2. 一天工作结束；
   3. 开始高风险改动（批量重命名、删文件、改配置）之前；
   4. 换机器或需要备份之前。
-- 工作分支（`feature/*`、`fix/*`、`docs/*`、`spike/*`）只在本地，不推远端；合入后删除。
+- 工作分支（`feature/*`、`fix/*`、`docs/*`）只在本地，不推远端；合入后删除。
 - 远端只有 `origin`（GitHub 私有仓库）。批量 push 用 `git push`，标签用 `git push --tags`。
 - push 前四件事：`git status` 干净、相关测试跑过、`git log origin/dev..dev` 确认将推的提交、`git diff origin/dev..dev --stat` 看改动范围。
 - 硬上限：**未推送的提交不超过一天工作量**。连续多天不 push 时，每天至少扫一眼 `git log --oneline -10`，防止攒出一堆说不清的提交。

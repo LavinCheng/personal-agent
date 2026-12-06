@@ -54,11 +54,46 @@ personal-agent/
 - `master`：只接受 release / hotfix 合并，永远可直接发布。
 - `dev`：只做集成与发布，只接受 `feature/*`、`fix/*`、`docs/*` 合并，不在 `dev` 上直接提交。
 
-`feature/*`、`fix/*`、`docs/*`、`release/*`、`hotfix/*` 按需创建、合并后删除；`spike/*` 用于验证，验证完直接删除、不合入。开发时从 `dev` 开分支，**达到预期并经你确认后**再 `--no-ff` 合回；`dev` 自身只产生合并提交。提交节奏：小功能完成就 commit，按功能/按天批量 push，工作分支不推远端。完整流程见 `agent/skills/git-flow/SKILL.md`，交互里用 `/skill:git-flow` 加载；硬性规则已写进 `agent/AGENTS.md`。
+`feature/*`、`fix/*`、`docs/*`、`release/*`、`hotfix/*` 按需创建、合并后删除；测试与验证用 `.tmp/` 或 `/tmp` 的临时副本，不建分支。开发时从 `dev` 开分支，**达到预期并经你确认后**再 `--no-ff` 合回；`dev` 自身只产生合并提交。提交节奏：小功能完成就 commit，按功能/按天批量 push，工作分支不推远端。完整流程见 `agent/skills/git-flow/SKILL.md`，交互里用 `/skill:git-flow` 加载；硬性规则已写进 `agent/AGENTS.md`。
 
 ```bash
 git clone git@github.com:LavinCheng/personal-agent.git
 ```
+
+## Supervisor 模式
+
+用户说"自己判断 / 我去忙"时，Agent 按 `supervisor` 技能自主推进：写工作日志、建 worktree、派子 agent、测试通过后合入 `dev`，只在里程碑和最终交付时确认。
+
+```bash
+# 工作日志（本地，不进 git）
+/worklog 完成 memory 的 /forget
+# 切换会话并带上工作日志
+/handoff
+# 让模型自己重载扩展
+# 工具：reload_now
+```
+
+| 工具 | 作用 |
+| --- | --- |
+| `worktree_create` / `worktree_list` / `worktree_remove` | 管理 `~/work/pa-worktrees` 下的分支目录 |
+| `subagent`（cwd） | 在指定 worktree 里干活，主会话留在 `dev` |
+| `session_restart` | 本轮结束后切新会话，带上工作日志 |
+| `reload_now` | 本轮结束后重载扩展与资源 |
+| `/audit [n]` | 查看最近的关键动作记录（reload、合并、handoff、子 agent 等） |
+
+`master` 分支由护栏冻结：任何修改性 git 操作都会被拦。
+
+## 评估回放
+
+用历史会话做回放，对比改 prompt / 换模型前后的差异：
+
+```bash
+bin/pa-eval list                # 列出会话：轮数、费用、首条问题
+bin/pa-eval show <id>           # 看某个会话的完整问题列表
+bin/pa-eval replay <id> --run   # 重跑（默认只跑第一轮，要求工作区干净）
+```
+
+不加 `--run` 是 dry-run，只打印将重跑什么。输出写到 `.eval/`（已忽略）。
 
 ## 文档自维护
 

@@ -2081,7 +2081,7 @@
     ],
     "lastModified": 1796046445000,
     "etag": "W/\"f91714d4ff6f4caa775a859930a98b28\"",
-    "checkedAt": 1796054502374
+    "checkedAt": 1796543787557
   },
   "deepseek": {
     "models": [
@@ -2168,6 +2168,6 @@
     ],
     "lastModified": 1796046410000,
     "etag": "W/\"868b2d3840afd9211f191bc5edce7a03\"",
-    "checkedAt": 1796054502591
+    "checkedAt": 1796543787558
   }
 }
