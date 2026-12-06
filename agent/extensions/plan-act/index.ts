@@ -97,12 +97,13 @@ export default function (pi: ExtensionAPI) {
 		}
 	}
 
-	/** 页脚常驻模式标识：PLAN 黄色、ACT 绿色，便于一眼确认当前权限。 */
+	/** 页脚常驻模式标识：PLAN 黄色空心点、ACT 绿色实心点，加粗显示。 */
 	function render(ctx: ExtensionContext): void {
 		if (!ctx.hasUI) return;
-		const label = mode === "plan" ? "PLAN" : "ACT";
+		const label = mode === "plan" ? "◐ PLAN" : "● ACT";
 		const color = mode === "plan" ? "warning" : "success";
-		ctx.ui.setStatus(STATUS_KEY, ctx.ui.theme.fg(color, label));
+		const theme = ctx.ui.theme;
+		ctx.ui.setStatus(STATUS_KEY, theme.bold(theme.fg(color, label)));
 	}
 
 	function setMode(next: Mode, ctx: ExtensionContext): void {

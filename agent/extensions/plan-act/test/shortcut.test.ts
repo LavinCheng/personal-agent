@@ -36,7 +36,7 @@ test("session_start 安装自定义编辑器，shutdown 还原", async () => {
 	const ctx = {
 		hasUI: true,
 		ui: {
-			theme: { fg: (_c: string, t: string) => t },
+			theme: { fg: (_c: string, t: string) => t, bold: (t: string) => t },
 			setStatus: () => {},
 			notify: () => {},
 			confirm: async () => true,
@@ -67,7 +67,7 @@ test("命令切换模式并写入会话条目", async () => {
 	const ctx = {
 		hasUI: true,
 		ui: {
-			theme: { fg: (_c: string, t: string) => t },
+			theme: { fg: (_c: string, t: string) => t, bold: (t: string) => t },
 			setStatus: () => {},
 			notify: () => {},
 			confirm: async () => true,
