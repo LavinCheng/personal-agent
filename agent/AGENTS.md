@@ -24,7 +24,7 @@
 
 ## 常用约定
 
-- **文档自维护**：文档是行为的一部分。任务结束前自检，命中触发条件就当场更新对应层——规则进 `AGENTS.md`，流程进 `SKILL.md`，细节进 `references/`，事实进 `README.md`；同一内容只写一处，其余用引用。`AGENTS.md` ≤ 60 行，`SKILL.md` ≤ 150 行。提交用 `docs(agent): ...`。完整流程见 `/skill:doc-maintenance`。
+- **文档自维护**：文档是行为的一部分。任务结束前自检，命中触发条件就当场更新对应层——规则进 `AGENTS.md`，流程进 `SKILL.md`，细节进 `references/`，事实进 `README.md`；同一内容只写一处，其余用引用。`AGENTS.md` ≤ 60 行，`SKILL.md` ≤ 150 行。提交用 `docs(agent): ...`；维护 `docs/` 知识库时在笔记开头加 1–3 个 `#tag`。完整流程见 `/skill:doc-maintenance`。
 - **分支模型（GitFlow）**：`master` 只接受 release / hotfix 合并；**`dev` 只做集成与发布，只接受 feature 合并，不在 `dev` 上直接提交**；功能一律从 `dev` 开 `feature/<名字>`；**合并前必须等我明确说“可以合并”，功能未达到预期就留在 feature 分支继续改，不要自行合并、不要为了“收尾”而合**；合并用 `--no-ff`；发版从 `dev` 开 `release/<版本>`，同时合回 `master` 和 `dev` 并打 tag。没有 `dev` 分支时先问，不要在 `master` 或 `dev` 上直接提交。
 - 开工前 `git switch dev && git pull`；收工前 `git status` 确认没有漏提交的文件。详细流程见 `agent/skills/git-flow/SKILL.md`（`/skill:git-flow`）。
 - **提交与推送节奏**：小功能完成就 commit（原子、可单独 revert），不要频繁 push；在一个功能合回 `dev`、一天结束、或开始高风险改动之前，再批量 push 一次。工作分支只在本地，不推远端。push 前先跑测试，并看一眼 `git log origin/dev..dev`。
@@ -32,5 +32,9 @@
 - **分支命名**：`feature/<名字>` 是要合入的新能力；`fix/<名字>` 修 bug；`docs/<名字>` 纯文档；`release/<版本>`、`hotfix/<名字>` 走发版流程。
 - **验证与测试不建分支**：实验、探针、集成验证都在 `.tmp/` 或 `/tmp` 的临时副本里跑，测完删除；不新建分支、不占 `feature/*`，结论写进文档。
 - **提交范围**：`AGENTS.md`、`skills/**`、`README.md` 是行为文档，可以提交；系统配置 JSON（`agent/settings.json`、`agent/models-store.json` 等）可以提交；`docs/` 知识库只留本地，不建分支、不提交。
+- **Supervisor 模式**：用户说"自己判断/我去忙"时，按 `/skill:supervisor` 执行——写工作日志、建 worktree、派 subagent、测试通过后合并 `dev`；`master` 冻结，破坏性操作仍需确认。
+- **工作日志**：`agent/worklog.md`（本地，不进 git），每个可验收步骤追加一条；handoff 依赖它。
+- **自我重载**：改完扩展代码用 `reload_now` 工具（或 `/reload-now`），本轮结束后生效。
+- **重要动作留痕**：reload、合并、handoff、worktree、子 agent 会自动写入 `agent/audit.log`（本地）；汇报时可用 `/audit` 核对，不要只凭记忆。
 - 临时文件放 `./.tmp/`，任务结束前清理。
 - 涉及密钥时只用环境变量或 `.env`，绝不把真实密钥写进代码、日志或提交。

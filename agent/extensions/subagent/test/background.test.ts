@@ -124,4 +124,19 @@ test("cwd 参数让子 agent 在指定目录工作", async () => {
 	await waitFor(async () => (await statusOf(tools, ctx, id)).includes("done"));
 	const result = await tools.subagent_result.execute("2", { id } as never, undefined, undefined, ctx);
 	assert.ok(result.content[0].text.includes(target));
+  });
+
+
+test("结果文件轮转只保留最近 N 个", async () => {
+	const { writeFile: wf, readdir: rd } = await import("node:fs/promises");
+	const dir = await mkdtemp(path.join(tmpdir(), "pa-prune-"));
+	for (let i = 0; i < 8; i++) {
+		await wf(path.join(dir, `job-${i}.md`), "x");
+		await new Promise((resolve) => setTimeout(resolve, 5));
+	}
+	const { pruneOutputs } = await import("../index.ts");
+	const removed = await pruneOutputs(dir, 3);
+	assert.equal(removed, 5);
+	const left = await rd(dir);
+	assert.equal(left.length, 3);
 });

@@ -5,9 +5,15 @@
  * 已知边界：`sh -c "..."`、`python -c`、`node -e`、base64 解码等可以绕过，
  * 这里拦的是"手滑"和"模型想当然"，不是防恶意。
  */
+import os from "node:os";
 import path from "node:path";
 
-/** 递归删除：危险目标或项目外路径一律拦。项目内的 rm -rf 放行。 */
+/** worktree 根目录：与主项目同级允许写/删。 */
+export function worktreeRoot(env: NodeJS.ProcessEnv = process.env): string {
+	return env.PA_WORKTREE_ROOT ?? path.join(os.homedir(), "work", "pa-worktrees");
+}
+
+/** 递归删除：危险目标或不在项目/worktree 内的路径一律拦。 */
 export function checkRecursiveDelete(segment: string, cwd: string): string | undefined {
 	const match = segment.trim().match(/^rm\s+(.+)$/);
 	if (!match) return undefined;
@@ -35,15 +41,18 @@ export function checkRecursiveDelete(segment: string, cwd: string): string | und
 		if (target === "." || target === "..") return "禁止递归删除当前目录/上级目录";
 
 		const absolute = pathResolve(cwd, target);
-		const relative = pathRelative(cwd, absolute);
-		if (relative.startsWith("..") || isAbsolutePath(relative)) {
-			return "禁止递归删除项目外的路径";
-		}
+		const inside = [cwd, worktreeRoot()].some((root) => {
+			const relative = pathRelative(root, absolute);
+			return relative === "" || (!relative.startsWith("..") && !isAbsolutePath(relative));
+		});
+		if (!inside) return "禁止递归删除项目/worktree 外的路径";
 	}
 	return undefined;
 }
 
 const BASH_RULES: Array<{ re: RegExp; reason: string }> = [
+	{ re: /\bgit\s+(?:push|merge|checkout|switch|reset)\b[^;&|]*\bmaster\b/, reason: "master 分支冻结，需要人工操作" },
+	{ re: /\bgit\s+branch\s+(?:-D|-d|--delete)\b[^;&|]*\bmaster\b/, reason: "master 分支冻结，需要人工操作" },
 	{ re: /\bsudo\b/, reason: "sudo 需要人工执行" },
 	{ re: /\bgit\s+push\b[^;&|]*\s(?:--force(?:-with-lease)?|-f)(?:\s|$)/, reason: "禁止 force push" },
 	{ re: /\bgit\s+reset\s+--hard\b/, reason: "禁止 git reset --hard，会丢失未提交改动" },
@@ -55,6 +64,7 @@ const BASH_RULES: Array<{ re: RegExp; reason: string }> = [
 	{ re: /\bcurl\b[^;|&]*\|\s*(?:ba|z|k)?sh\b/, reason: "禁止 curl | sh" },
 	{ re: /(?:^|\s)(?:>|>>)\s*\S*\.env\b/, reason: "禁止用重定向覆盖 .env" },
 	{ re: /\btee\s+(?:-a\s+)?\S*\.env\b/, reason: "禁止用 tee 写 .env" },
+	// master 冻结：任何修改性操作都需要人工。
 ];
 
 /** 检查一条 bash 命令，返回拦截理由；放行返回 undefined。 */

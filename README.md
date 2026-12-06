@@ -60,6 +60,29 @@ personal-agent/
 git clone git@github.com:LavinCheng/personal-agent.git
 ```
 
+## Supervisor 模式
+
+用户说"自己判断 / 我去忙"时，Agent 按 `supervisor` 技能自主推进：写工作日志、建 worktree、派子 agent、测试通过后合入 `dev`，只在里程碑和最终交付时确认。
+
+```bash
+# 工作日志（本地，不进 git）
+/worklog 完成 memory 的 /forget
+# 切换会话并带上工作日志
+/handoff
+# 让模型自己重载扩展
+# 工具：reload_now
+```
+
+| 工具 | 作用 |
+| --- | --- |
+| `worktree_create` / `worktree_list` / `worktree_remove` | 管理 `~/work/pa-worktrees` 下的分支目录 |
+| `subagent`（cwd） | 在指定 worktree 里干活，主会话留在 `dev` |
+| `session_restart` | 本轮结束后切新会话，带上工作日志 |
+| `reload_now` | 本轮结束后重载扩展与资源 |
+| `/audit [n]` | 查看最近的关键动作记录（reload、合并、handoff、子 agent 等） |
+
+`master` 分支由护栏冻结：任何修改性 git 操作都会被拦。
+
 ## 评估回放
 
 用历史会话做回放，对比改 prompt / 换模型前后的差异：
@@ -90,6 +113,18 @@ pa --list-models deepseek           # 看可用模型
 ```
 
 交互模式里还有：`/model` 切模型、`/thinking` 调思考等级、`/resume` 挑历史会话、`/skill:code-review` 强制加载评审技能、`!命令` 直接执行 shell、`@文件` 引用文件。
+
+### 记忆命令
+
+```bash
+/remember 项目统一用 pnpm     # 追加一条长期记忆（存 agent/memory.md）
+/memory                      # 查看最近 1500 字
+/forget pnpm                 # 删除包含关键词的条目（弹确认，自动备份）
+/forget --all                # 清空所有条目
+/forget pnpm --yes           # 跳过确认（非交互模式必须加）
+```
+
+记忆在每次请求前以 **system 消息**注入，只作为参考数据，不与你的当前输入争夺指令权。
 
 ## 调参与换模型
 

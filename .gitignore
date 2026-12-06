@@ -16,3 +16,6 @@ agent/bin/
 agent/memory.md
 .eval/
 agent/subagents/
+agent/worklog.md
+agent/subagents/
+agent/audit.log

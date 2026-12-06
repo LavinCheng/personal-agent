@@ -1,0 +1,8 @@
+{
+  "name": "memory-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/memory.test.ts test/cleanup.test.ts"
+  }
+}
