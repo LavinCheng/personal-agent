@@ -7,7 +7,8 @@
  *
  * 状态写进会话条目，resume 后恢复。
  */
-import { type ExtensionAPI, type ExtensionContext, isToolCallEventType } from "@earendil-works/pi-coding-agent";
+import { CustomEditor, type ExtensionAPI, type ExtensionContext, isToolCallEventType } from "@earendil-works/pi-coding-agent";
+import { matchesKey } from "@earendil-works/pi-tui";
 
 const ENTRY_TYPE = "plan-act";
 const STATUS_KEY = "mode";
@@ -37,6 +38,15 @@ const PLAN_INSTRUCTIONS = `当前处于规划模式（只读）：不要修改�
 
 最后列出：风险点、需要用户确认的取舍。计划完成后等待用户执行 /act。`;
 
+/** Tab 该交给编辑器（补全）还是用来切模式。 */
+export function shouldDelegateTab(text: string, autocompleteOpen: boolean): boolean {
+	if (autocompleteOpen) return true;
+	const currentLine = text.split("\n").pop() ?? "";
+	const trimmed = currentLine.trimStart();
+	if (trimmed.startsWith("/")) return true;
+	return /@[^\s]*$/.test(currentLine);
+}
+
 export function isReadOnlyCommand(command: string): boolean {
 	const segments = command.split(/[;&|\n]+/).map((s) => s.trim()).filter(Boolean);
 	if (segments.length === 0) return false;
@@ -46,6 +56,30 @@ export function isReadOnlyCommand(command: string): boolean {
 }
 
 type Mode = "plan" | "act";
+
+/** 只拦截 Tab：光标在斜杠命令或 @ 路径上下文时交还给编辑器做补全。 */
+class PlanActEditor extends CustomEditor {
+	private readonly toggle: () => void;
+
+	constructor(
+		tui: ConstructorParameters<typeof CustomEditor>[0],
+		theme: ConstructorParameters<typeof CustomEditor>[1],
+		keybindings: ConstructorParameters<typeof CustomEditor>[2],
+		toggle: () => void,
+	) {
+		super(tui, theme, keybindings);
+		this.toggle = toggle;
+	}
+
+	handleInput(data: string): void {
+		const isTab = matchesKey(data, "tab");
+		if (isTab && !shouldDelegateTab(this.getText(), this.isShowingAutocomplete())) {
+			this.toggle();
+			return;
+		}
+		super.handleInput(data);
+	}
+}
 
 export default function (pi: ExtensionAPI) {
 	let mode: Mode = "act";
@@ -87,14 +121,6 @@ export default function (pi: ExtensionAPI) {
 		},
 	});
 
-	pi.registerShortcut("tab", {
-		description: "切换规划/执行模式",
-		handler: async (ctx: ExtensionContext) => {
-			setMode(mode === "plan" ? "act" : "plan", ctx);
-			ctx.ui.notify(mode === "plan" ? "规划模式（只读）" : "执行模式", "info");
-		},
-	});
-
 	pi.registerCommand("act", {
 		description: "批准计划，恢复写权限并进入执行",
 		handler: async (_args: string, ctx: ExtensionContext) => {
@@ -110,6 +136,12 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("session_start", async (_event, ctx) => {
+		const toggle = () => {
+			setMode(mode === "plan" ? "act" : "plan", ctx);
+			ctx.ui.notify(mode === "plan" ? "规划模式（只读）" : "执行模式", "info");
+		};
+		ctx.ui.setEditorComponent((tui, theme, keybindings) => new PlanActEditor(tui, theme, keybindings, toggle));
+
 		const entries = ctx.sessionManager.getEntries();
 		for (let i = entries.length - 1; i >= 0; i--) {
 			const entry = entries[i];
@@ -120,6 +152,10 @@ export default function (pi: ExtensionAPI) {
 		}
 		applyTools();
 		render(ctx);
+	});
+
+	pi.on("session_shutdown", async (_event, ctx) => {
+		ctx.ui.setEditorComponent(undefined);
 	});
 
 	pi.on("before_agent_start", async (event) => {
