@@ -37,8 +37,20 @@ function cliPath(): string {
 	return process.env.PA_SUBAGENT_BIN ?? path.join(getPackageDir(), "dist", "bundle", "cli.js");
 }
 
-export function runSubagent(prompt: string, cwd: string, timeoutSeconds: number): Promise<{ text: string; code: number }> {
+export type RunSubagentOptions = {
+	signal?: AbortSignal;
+	/** 每 2 秒回调一次，用于给 TUI 发进度。 */
+	onProgress?: (seconds: number) => void;
+};
+
+export function runSubagent(
+	prompt: string,
+	cwd: string,
+	timeoutSeconds: number,
+	options: RunSubagentOptions = {},
+): Promise<{ text: string; code: number }> {
 	return new Promise((resolve) => {
+		const startedAt = Date.now();
 		const child = spawn(process.execPath, buildArgs(cliPath(), prompt, getAgentDir()), {
 			cwd,
 			stdio: ["ignore", "pipe", "pipe"],
@@ -46,17 +58,37 @@ export function runSubagent(prompt: string, cwd: string, timeoutSeconds: number)
 		});
 		let stdout = "";
 		let stderr = "";
+		let settled = false;
+		const finish = (result: { text: string; code: number }) => {
+			if (settled) return;
+			settled = true;
+			clearInterval(timer);
+			options.signal?.removeEventListener("abort", onAbort);
+			resolve(result);
+		};
+		const onAbort = () => {
+			child.kill("SIGTERM");
+			finish({ text: "子 agent 已取消", code: 130 });
+		};
+		const timer = setInterval(() => {
+			options.onProgress?.(Math.round((Date.now() - startedAt) / 1000));
+		}, 2000);
+
 		child.stdout.on("data", (chunk) => {
 			stdout += String(chunk);
 		});
 		child.stderr.on("data", (chunk) => {
 			stderr += String(chunk);
 		});
-		child.on("error", (error) => resolve({ text: `子进程启动失败：${error.message}`, code: 1 }));
+		child.on("error", (error) => finish({ text: `子进程启动失败：${error.message}`, code: 1 }));
 		child.on("close", (code) => {
 			const output = stdout.trim() || stderr.trim();
-			resolve({ text: output, code: code ?? 1 });
+			finish({ text: output, code: code ?? 1 });
 		});
+		if (options.signal) {
+			if (options.signal.aborted) onAbort();
+			else options.signal.addEventListener("abort", onAbort, { once: true });
+		}
 	});
 }
 
@@ -76,12 +108,21 @@ export default function (pi: ExtensionAPI) {
 			timeout_seconds: Type.Optional(Type.Number({ description: "超时秒数，默认 180", minimum: 10, maximum: 900 })),
 		}),
 		executionMode: "sequential",
-		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
+		async execute(_toolCallId, params, signal, onUpdate, ctx) {
 			if (signal?.aborted) {
 				return { content: [{ type: "text", text: "已取消" }], details: {}, isError: true };
 			}
 			const prompt = buildPrompt(params.role ?? "executor", params.task);
-			const { text, code } = await runSubagent(prompt, ctx.cwd, params.timeout_seconds ?? DEFAULT_TIMEOUT_SECONDS);
+			const role = params.role ?? "executor";
+			const { text, code } = await runSubagent(prompt, ctx.cwd, params.timeout_seconds ?? DEFAULT_TIMEOUT_SECONDS, {
+				signal,
+				onProgress: (seconds) => {
+					onUpdate?.({
+						content: [{ type: "text", text: `${role} 子 agent 运行中… ${seconds}s` }],
+						details: { role, seconds },
+					});
+				},
+			});
 			const body = truncateOutput(text) || "（子 agent 没有输出）";
 			return {
 				content: [{ type: "text", text: code === 0 ? body : `子 agent 失败（退出码 ${code}）：\n${body}` }],
