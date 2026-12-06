@@ -3,13 +3,13 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import subagentExtension from "../index.ts";
+import subagentExtension, { buildArgs } from "../index.ts";
 
 const workDir = await mkdtemp(path.join(tmpdir(), "pa-sub-test-"));
 const STUB = path.join(workDir, "stub.js");
 await writeFile(
 	STUB,
-	'const delay = Number(process.env.STUB_DELAY || 100);\nsetTimeout(() => { console.log("done: stub"); process.exit(0); }, delay);\n',
+	'const delay = Number(process.env.STUB_DELAY || 100);\nsetTimeout(() => { console.log("done: stub cwd=" + process.cwd()); process.exit(0); }, delay);\n',
 );
 process.env.PA_SUBAGENT_BIN = STUB;
 
@@ -105,6 +105,28 @@ test("超过并发上限时拒绝", async () => {
 	await assert.rejects(() => tools.subagent.execute("9", { task: "第五个" } as never, undefined, undefined, ctx));
 });
 
+test("persist_session 开启时落盘并带名字", () => {
+	const persisted = buildArgs("/cli.js", "hi", "/agent", { persistSession: true, name: "subagent reviewer#ab12" });
+	assert.ok(persisted.includes("--name"));
+	assert.ok(persisted.includes("subagent reviewer#ab12"));
+	assert.ok(!persisted.includes("--no-session"));
+
+	const ephemeral = buildArgs("/cli.js", "hi", "/agent");
+	assert.ok(ephemeral.includes("--no-session"));
+});
+
+test("cwd 参数让子 agent 在指定目录工作", async () => {
+	process.env.STUB_DELAY = "100";
+	const { tools, ctx } = makeHarness();
+	const target = await mkdtemp(path.join(tmpdir(), "pa-sub-cwd-"));
+	const started = await tools.subagent.execute("1", { task: "看目录", cwd: target } as never, undefined, undefined, ctx);
+	const id = started.details.id!;
+	await waitFor(async () => (await statusOf(tools, ctx, id)).includes("done"));
+	const result = await tools.subagent_result.execute("2", { id } as never, undefined, undefined, ctx);
+	assert.ok(result.content[0].text.includes(target));
+  });
+
+
 test("结果文件轮转只保留最近 N 个", async () => {
 	const { writeFile: wf, readdir: rd } = await import("node:fs/promises");
 	const dir = await mkdtemp(path.join(tmpdir(), "pa-prune-"));
@@ -117,4 +139,16 @@ test("结果文件轮转只保留最近 N 个", async () => {
 	assert.equal(removed, 5);
 	const left = await rd(dir);
 	assert.equal(left.length, 3);
+});
+
+test("子 agent 默认只拿到受限工具集", () => {
+	delete process.env.PA_SUBAGENT_TOOLS;
+	const args = buildArgs("/cli.js", "hi", "/agent");
+	const index = args.indexOf("--tools");
+	assert.ok(index >= 0);
+	assert.equal(args[index + 1], "read,bash,edit,write,grep,find,ls,code_search");
+	assert.ok(!args[index + 1].includes("subagent"));
+	process.env.PA_SUBAGENT_TOOLS = "read,bash";
+	assert.equal(buildArgs("/cli.js", "hi", "/agent")[index + 1], "read,bash");
+	delete process.env.PA_SUBAGENT_TOOLS;
 });
