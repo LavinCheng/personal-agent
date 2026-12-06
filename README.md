@@ -79,6 +79,7 @@ git clone git@github.com:LavinCheng/personal-agent.git
 | `subagent`（cwd） | 在指定 worktree 里干活，主会话留在 `dev` |
 | `session_restart` | 本轮结束后切新会话，带上工作日志 |
 | `reload_now` | 本轮结束后重载扩展与资源 |
+| `/audit [n]` | 查看最近的关键动作记录（reload、合并、handoff、子 agent 等） |
 
 `master` 分支由护栏冻结：任何修改性 git 操作都会被拦。
 
