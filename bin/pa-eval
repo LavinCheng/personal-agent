@@ -10,7 +10,7 @@
  * 输出写到 .eval/<id>/，方便人工比对两次结果。
  */
 import { readdir, readFile, mkdir, writeFile } from "node:fs/promises";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 
@@ -128,14 +128,22 @@ async function show(prefix) {
 function runOnce(prompt) {
 	return new Promise((resolve) => {
 		const started = Date.now();
-		execFile(
-			path.join(ROOT, "bin", "pa"),
-			["-p", prompt],
-			{ cwd: process.cwd(), timeout: 10 * 60 * 1000, maxBuffer: 32 * 1024 * 1024 },
-			(error, stdout, stderr) => {
-				resolve({ code: error ? 1 : 0, stdout, stderr, ms: Date.now() - started });
-			},
-		);
+		// stdin 必须明确忽略：否则子进程会等管道 EOF，看起来像卡死
+		const child = spawn(path.join(ROOT, "bin", "pa"), ["-p", prompt], {
+			cwd: process.cwd(),
+			stdio: ["ignore", "pipe", "pipe"],
+			timeout: 10 * 60 * 1000,
+		});
+		let stdout = "";
+		let stderr = "";
+		child.stdout.on("data", (chunk) => {
+			if (stdout.length < 4 * 1024 * 1024) stdout += String(chunk);
+		});
+		child.stderr.on("data", (chunk) => {
+			if (stderr.length < 1024 * 1024) stderr += String(chunk);
+		});
+		child.on("error", (error) => resolve({ code: 1, stdout, stderr: `${stderr}${error.message}`, ms: Date.now() - started }));
+		child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr, ms: Date.now() - started }));
 	});
 }
 
